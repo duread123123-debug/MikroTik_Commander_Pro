@@ -33,7 +33,7 @@ final class Nas {
     private void save(String k, String v) { a.prefs.edit().putString("nas-" + k, v).apply(); }
 
     // الاسم، المنفذ
-    private static final String[][] SERVICES = {{"واجهة ADM (HTTP)", "8000"}, {"واجهة ADM (HTTPS)", "8001"}, {"مشاركة الملفات SMB", "445"}, {"SSH", "22"}, {"FTP", "21"}, {"NFS", "2049"}, {"Rsync", "873"}, {"WebDAV", "9800"}, {"خادم الويب", "80"}, {"iSCSI", "3260"}, {"Plex", "32400"}, {"Jellyfin", "8096"}};
+    private static final String[][] SERVICES = {{"واجهة ADM", "8443"}, {"مشاركة الملفات SMB", "445"}, {"SSH", "22"}, {"FTP", "21"}, {"NFS", "2049"}, {"Rsync", "873"}, {"WebDAV", "9800"}, {"خادم الويب", "80"}, {"iSCSI", "3260"}, {"Plex", "32400"}, {"Jellyfin", "8096"}};
 
     // العنوان، الأمر، الشرح
     private static final String[][] CHECKS = {
@@ -50,7 +50,7 @@ final class Nas {
 
     void screen() {
         a.screen("🗄 NAS ASUSTOR", "إدارة AS5404T من الموبايل، على نفس الشبكة");
-        EditText ip = a.field("IP جهاز NAS", pref("ip", "")), mac = a.field("MAC (لإيقاظه)", pref("mac", "")),
+        EditText ip = a.field("IP جهاز NAS", pref("ip", "192.168.0.81")), mac = a.field("MAC (لإيقاظه)", pref("mac", "")),
             user = a.field("مستخدم SSH", pref("user", "root")), port = a.field("منفذ SSH", pref("port", "22")),
             pass = a.field("كلمة مرور SSH (لا تُحفظ)", password);
         pass.setInputType(129);
@@ -58,6 +58,11 @@ final class Nas {
             save("ip", text(ip)); save("mac", text(mac)); save("user", text(user)); save("port", text(port));
             password = pass.getText().toString();
         };
+
+        if (Vault.available()) {
+            a.button("💾 حفظ كلمة المرور بالبصمة", a.color(4), () -> { keep.run(); a.vault.save("nas", password); });
+            if (a.vault.has("nas")) a.button("👆 جلب كلمة المرور بالبصمة", a.color(4), () -> a.vault.load("nas", s -> pass.setText(s)));
+        }
 
         a.text("التشغيل", 18, a.color(3));
         a.button("⚡ إيقاظ من الموبايل (Wake-on-LAN)", a.color(2), () -> { keep.run(); wake(text(mac), text(ip)); });
@@ -75,8 +80,8 @@ final class Nas {
 
         a.text("الوصول", 18, a.color(3));
         a.button("📡 فحص خدمات NAS", a.color(2), () -> { keep.run(); scan(text(ip)); });
-        a.button("🖥 فتح ADM (HTTPS)", a.color(4), () -> { keep.run(); browse("https://", text(ip), ":8001"); });
-        a.button("🖥 فتح ADM (HTTP)", a.color(4), () -> { keep.run(); browse("http://", text(ip), ":8000"); });
+        a.button("🖥 فتح ADM (HTTPS)", a.color(4), () -> { keep.run(); browse("https://", text(ip), ":8443/portal/"); });
+        a.button("🖥 فتح ADM (HTTP)", a.color(4), () -> { keep.run(); browse("http://", text(ip), ":8443"); });
 
         a.text("المراقبة عبر SSH", 18, a.color(3));
         a.card("فعّل SSH من ADM: Services ثم Terminal. جرّب المستخدم root بكلمة مرور admin. بعض الأوامر قد لا تتوفر على إصدارك.", a.color(4), null);
