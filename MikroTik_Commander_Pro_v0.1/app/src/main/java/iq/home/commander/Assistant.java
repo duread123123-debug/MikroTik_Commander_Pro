@@ -57,6 +57,16 @@ final class Assistant {
         } catch (JSONException e) { a.message("خطأ", e.getMessage()); }
     }
 
+    /** آخر 10 أوامر، بدون ما فيه كلمات مرور. */
+    void remember(String c) {
+        if (c.length() > 300 || c.contains("\n") || c.matches("(?is).*(password|passphrase|secret|key)=.*")) return;
+        StringBuilder s = new StringBuilder(c);
+        int n = 1;
+        for (String old : a.prefs.getString("recent", "").split("\n"))
+            if (!old.isEmpty() && !old.equals(c) && n++ < 10) s.append('\n').append(old);
+        a.prefs.edit().putString("recent", s.toString()).apply();
+    }
+
     void mine() {
         a.screen("💾 أوامري المحفوظة", "احفظ الأوامر التي تستعملها كثيراً");
         EditText name = a.field("اسم الأمر بالعربي", ""), cmd = a.field("/ip address print", "");
@@ -70,6 +80,10 @@ final class Assistant {
                 a.refresh();
             } catch (JSONException e) { a.message("خطأ", e.getMessage()); }
         });
+        a.text("🕘 آخر الأوامر (اضغط لنقله للمستطيل)", 18, a.color(3));
+        for (String old : a.prefs.getString("recent", "").split("\n"))
+            if (!old.isEmpty()) a.card(old, a.color(4), () -> cmd.setText(old));
+        a.text("⭐ المحفوظة", 18, a.color(3));
         JSONArray list = saved();
         for (int i = 0; i < list.length(); i++) {
             JSONObject o = list.optJSONObject(i);

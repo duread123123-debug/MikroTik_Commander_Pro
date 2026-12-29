@@ -262,6 +262,7 @@ public class MainActivity extends Activity {
     }
 
     void execute(String script, boolean readOnly) {
+        assistant.remember(script);
         try {
             String json = new JSONObject().put("script", script).put("as-string", "true").toString();
             Done show = r -> {
