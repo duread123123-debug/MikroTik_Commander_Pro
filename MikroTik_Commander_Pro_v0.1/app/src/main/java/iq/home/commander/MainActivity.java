@@ -47,6 +47,8 @@ public class MainActivity extends Activity {
     final List<Runnable> stack = new ArrayList<>();
     final Nas nas = new Nas(this);
     final Extras extras = new Extras(this);
+    final Vault vault = new Vault(this);
+    final Wifi wifi = new Wifi(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -263,9 +265,13 @@ public class MainActivity extends Activity {
         screen("◈ MikroTik Commander Pro", "لوحة تحكم عربية للراوتر");
         EditText h = field("IP الراوتر", api.host), u = field("اسم المستخدم", api.user), p = field("كلمة المرور", api.pass);
         p.setInputType(129);
+        android.widget.CheckBox remember = new android.widget.CheckBox(this);
+        remember.setText("احفظ كلمة المرور بالبصمة");
+        remember.setTextColor(color(3));
+        if (Vault.available()) body.addView(remember);
         Button[] mode = new Button[1];
         mode[0] = button(modeName(), color(4), () -> { api.https = !api.https; mode[0].setText(modeName()); });
-        button("دخول", color(2), () -> {
+        Button enter = button("دخول", color(2), () -> {
             String host = h.getText().toString().trim();
             api.host = host;
             api.user = u.getText().toString().trim();
@@ -278,7 +284,13 @@ public class MainActivity extends Activity {
                 backedUp = false;
                 stack.clear();
                 open(this::home);
+                if (remember.isChecked()) vault.save("router:" + api.user + "@" + api.host, api.pass);
             });
+        });
+        if (Vault.available()) button("👆 دخول بالبصمة", color(2), () -> {
+            String n = "router:" + u.getText().toString().trim() + "@" + h.getText().toString().trim();
+            if (!vault.has(n)) { message("تنبيه", "ادخل أول مرة بكلمة المرور وفعّل خيار الحفظ"); return; }
+            vault.load(n, secret -> { p.setText(secret); enter.performClick(); });
         });
         button("🗄 أدوات NAS بدون الراوتر", color(4), () -> open(nas::screen));
         button("🎓 دليل ودروس", color(4), () -> open(extras::lessons));
@@ -312,6 +324,7 @@ public class MainActivity extends Activity {
         tiles("👷 فحص الشبكة", () -> open(extras::audit), "🗄 NAS", () -> open(nas::screen));
         tiles("🔎 بحث", () -> open(this::search), "⌨️ الطرفية", () -> open(this::terminal));
         tiles("⭐ المفضلة", () -> open(extras::favorites), "🎓 دليل", () -> open(extras::lessons));
+        button("📶 الواي فاي السهل", color(2), () -> open(wifi::screen));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));
@@ -580,7 +593,7 @@ public class MainActivity extends Activity {
         c.setTextDirection(View.TEXT_DIRECTION_LTR);
         button("تنفيذ", color(2), () -> {
             String s = c.getText().toString().trim();
-            if (!s.isEmpty()) execute(s, s.matches("(/[a-z0-9/ \\-]+ print( detail)?|/ping [A-Za-z0-9.:\\-]+ count=[0-9]+)"));
+            if (!s.isEmpty()) execute(s, s.matches("(?!.*\\b(add|set|remove|disable|enable|reset|reboot|shutdown|move|import|run)\\b)(/[a-z0-9/ \\-]+ print( detail)?|/ping [A-Za-z0-9.:\\-]+ count=[0-9]+)"));
         });
     }
 }
