@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     final NasFiles files = new NasFiles(this);
     final Explorer explorer = new Explorer(this);
     final Assistant assistant = new Assistant(this);
+    final SafeMode safe = new SafeMode(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -330,6 +331,7 @@ public class MainActivity extends Activity {
     void home() {
         screen("◈ لوحة التحكم", api.host);
         TextView status = card("جارٍ قراءة حالة الراوتر...", color(3), this::refresh);
+        button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
         insights.newDevices(fresh);
