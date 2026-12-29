@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0}};
     static final int DANGER = 0xffef4444, WARN = 0xfff59e0b, OK = 0xff22c55e;
 
-    static final String[][] LABELS = {{"name", "الاسم"}, {"host-name", "اسم الجهاز"}, {"address", "العنوان"}, {"mac-address", "MAC"}, {"status", "الحالة"}, {"type", "النوع"}, {"running", "متصل"}, {"disabled", "معطّل"}, {"dynamic", "تلقائي"}, {"chain", "السلسلة"}, {"action", "الإجراء"}, {"protocol", "البروتوكول"}, {"dst-port", "منفذ الوجهة"}, {"src-address", "المصدر"}, {"dst-address", "الوجهة"}, {"gateway", "البوابة"}, {"interface", "الواجهة"}, {"servers", "الخوادم"}, {"cpu-load", "المعالج %"}, {"free-memory", "الذاكرة الفارغة"}, {"total-memory", "كل الذاكرة"}, {"uptime", "مدة التشغيل"}, {"version", "الإصدار"}, {"board-name", "الطراز"}, {"comment", "ملاحظة"}, {"time", "الوقت"}, {"message", "الحدث"}, {"size", "الحجم"}};
+    static final String[][] LABELS = {{"name", "الاسم"}, {"host-name", "اسم الجهاز"}, {"address", "العنوان"}, {"mac-address", "MAC"}, {"status", "الحالة"}, {"type", "النوع"}, {"running", "متصل"}, {"disabled", "معطّل"}, {"dynamic", "تلقائي"}, {"chain", "السلسلة"}, {"action", "الإجراء"}, {"protocol", "البروتوكول"}, {"dst-port", "منفذ الوجهة"}, {"src-address", "المصدر"}, {"dst-address", "الوجهة"}, {"gateway", "البوابة"}, {"interface", "الواجهة"}, {"servers", "الخوادم"}, {"cpu-load", "المعالج %"}, {"free-memory", "الذاكرة الفارغة"}, {"total-memory", "كل الذاكرة"}, {"uptime", "مدة التشغيل"}, {"version", "الإصدار"}, {"board-name", "الطراز"}, {"comment", "ملاحظة"}, {"time", "الوقت"}, {"message", "الحدث"}, {"size", "الحجم"}, {"ssid", "اسم الشبكة"}, {"port", "المنفذ"}, {"password", "كلمة المرور"}, {"dst-port", "منفذ الوجهة"}, {"mtu", "حجم الحزمة MTU"}, {"network", "الشبكة"}, {"max-limit", "أقصى سرعة"}, {"target", "الهدف"}, {"group", "المجموعة"}, {"bytes", "البيانات"}, {"configuration.ssid", "اسم الشبكة"}, {"security.passphrase", "رمز الواي فاي"}};
 
     interface Done { void run(String r) throws Exception; }
 
@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     final Extras extras = new Extras(this);
     final Vault vault = new Vault(this);
     final Wifi wifi = new Wifi(this);
+    final Insights insights = new Insights(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -74,6 +75,11 @@ public class MainActivity extends Activity {
             stack.remove(stack.size() - 1);
             stack.get(stack.size() - 1).run();
         } else super.onBackPressed();
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, android.content.Intent data) {
+        if (code == Insights.SAVE && result == RESULT_OK && data != null) insights.write(data.getData());
     }
 
     // ───── عناصر الواجهة ─────
@@ -202,7 +208,11 @@ public class MainActivity extends Activity {
     String blockScript(String mac) {
         String tag = "app-block-" + mac;
         String add = "/ip firewall filter add chain=forward src-mac-address=" + mac + " action=drop comment=\"" + tag + "\"";
-        return "/ip firewall filter remove [find where comment=\"" + tag + "\"]; :local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={" + add + " place-before=($r->0)} else={" + add + "}";
+        return "/ip firewall filter remove [find where comment=\"" + tag + "\"]; :local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={" + add + " place-before=($r->0)} else={" + add + "}; " + kick("[find where mac-address=" + mac + "]");
+    }
+
+    String kick(String leases) {
+        return ":foreach l in=[/ip dhcp-server lease " + leases + "] do={:local a [/ip dhcp-server lease get $l address]; /ip firewall connection remove [find where src-address~(\"^\" . $a . \":\")]}";
     }
 
     void failed(String method, String path, String json, Done done, String error) {
@@ -313,6 +323,9 @@ public class MainActivity extends Activity {
     void home() {
         screen("◈ لوحة التحكم", api.host);
         TextView status = card("جارٍ قراءة حالة الراوتر...", color(3), this::refresh);
+        TextView fresh = card("", WARN, null);
+        fresh.setVisibility(View.GONE);
+        insights.newDevices(fresh);
         request("GET", "system/resource", null, r -> {
             JSONObject o = new JSONObject(r);
             long total = o.optLong("total-memory"), free = o.optLong("free-memory");
@@ -325,6 +338,7 @@ public class MainActivity extends Activity {
         tiles("🔎 بحث", () -> open(this::search), "⌨️ الطرفية", () -> open(this::terminal));
         tiles("⭐ المفضلة", () -> open(extras::favorites), "🎓 دليل", () -> open(extras::lessons));
         button("📶 الواي فاي السهل", color(2), () -> open(wifi::screen));
+        tiles("📈 الاستهلاك", () -> open(insights::usage), "💾 حفظ الإعدادات", insights::backup);
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));

@@ -49,9 +49,10 @@ final class Extras {
             else if (w == 2) a.execute("/ip firewall filter remove [find where comment=\"app-block-" + mac + "\"]", false);
             else if (w == 3) ask("تحديد السرعة", new String[]{"الرفع مثل 5M", "التنزيل مثل 20M"}, v -> {
                 if (!v[0].matches("\\d+[kKMG]") || !v[1].matches("\\d+[kKMG]")) { a.message("خطأ", "اكتب مثل 5M أو 512k"); return; }
-                a.execute(unlimit + "; /queue simple add name=\"app-limit-" + ip + "\" target=" + ip + "/32 max-limit=" + v[0] + "/" + v[1], false);
+                a.execute(unlimit + "; /queue simple add name=\"app-limit-" + ip + "\" target=" + ip + "/32 max-limit=" + v[0] + "/" + v[1]
+                    + "; /ip firewall filter disable [find where action=fasttrack-connection]; " + a.kick("[find where address=" + ip + "]"), false);
             });
-            else if (w == 4) a.execute(unlimit, false);
+            else if (w == 4) a.execute(unlimit + "; :if ([:len [/queue simple find where name~\"^app-limit-\"]] = 0) do={/ip firewall filter enable [find where action=fasttrack-connection]}", false);
             else if (w == 5) a.change("تثبيت العنوان " + ip, "POST", "ip/dhcp-server/lease/make-static", "{\".id\":\"" + id + "\"}", x -> a.refresh());
             else a.execute("/tool wol mac=" + mac + " interface=bridge", false);
         }).show();
@@ -92,20 +93,23 @@ final class Extras {
     private void monitor(String name) {
         a.screen("📊 " + name, "rx = الداخل للراوتر من هذا المنفذ، tx = الخارج منه");
         TextView now = a.card("...", a.color(3), null);
+        Insights.Graph graph = new Insights.Graph(a);
+        a.body.addView(graph, -1, a.dp(180));
         TextView history = a.card("", a.color(4), null);
-        poll(a.gen, name, now, history, new ArrayList<>());
+        poll(a.gen, name, now, history, new ArrayList<>(), graph);
     }
 
-    private void poll(int g, String name, TextView now, TextView history, List<String> past) {
+    private void poll(int g, String name, TextView now, TextView history, List<String> past, Insights.Graph graph) {
         if (g != a.gen || a.isFinishing() || a.isDestroyed()) return;
         a.task(() -> a.api.call("POST", "interface/monitor-traffic", new JSONObject().put("interface", name).put("once", "").toString()), r -> {
             JSONObject o = new JSONArray(r).getJSONObject(0);
             String line = "⬇ rx " + speed(o.optLong("rx-bits-per-second")) + "    ⬆ tx " + speed(o.optLong("tx-bits-per-second"));
             now.setText(line);
+            graph.add(o.optLong("rx-bits-per-second"), o.optLong("tx-bits-per-second"));
             past.add(0, line);
             if (past.size() > 15) past.remove(past.size() - 1);
             history.setText(String.join("\n", past));
-            now.postDelayed(() -> poll(g, name, now, history, past), 2000);
+            now.postDelayed(() -> poll(g, name, now, history, past, graph), 2000);
         });
     }
 
