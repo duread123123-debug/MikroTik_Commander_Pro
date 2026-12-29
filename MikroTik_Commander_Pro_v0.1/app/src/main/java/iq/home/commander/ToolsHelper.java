@@ -2,20 +2,13 @@ package iq.home.commander;
 
 import android.app.AlertDialog;
 import android.graphics.Color;
-import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class ToolsHelper {
-    public interface QueryCallback {
-        void runQuery(String path, String label);
-        void showMessage(String msg);
-    }
-
-    public static void openDrawer(final MainActivity act, final QueryCallback cb) {
+    public static void openDrawer(final MainActivity act) {
         ScrollView sv = new ScrollView(act);
         LinearLayout lay = new LinearLayout(act);
         lay.setOrientation(LinearLayout.VERTICAL);
@@ -24,31 +17,32 @@ public class ToolsHelper {
         sv.addView(lay);
 
         String[][] tools = {
-            {"WiFi (اللاسلكي)", "إدارة شبكات الواي فاي والأمان والضيوف", "interface/wireless"},
+            {"WiFi (اللاسلكي)", "إدارة شبكات الواي فاي والأمان والضيوف", "interface/wifi"},
             {"Interfaces (الواجهات)", "عرض جميع المنافذ وحالتها", "interface"},
             {"WireGuard", "إدارة أنفاق VPN الحديثة", "interface/wireguard"},
             {"Bridge (الجسر)", "دمج المنافذ لشبكة واحدة", "interface/bridge"},
             {"PPP", "إدارة اتصالات PPPoE و L2TP", "ppp/secret"},
             {"Switch", "إعدادات السويتش الداخلي", "interface/ethernet/switch"},
-            {"Mesh", "إدارة الشبكة المتشابكة", "interface/wireless"},
             {"IP (بروتوكول الإنترنت)", "العناوين والمسارات و DHCP", "ip/address"},
             {"IPv6", "عناوين الجيل السادس", "ipv6/address"},
-            {"MPLS", "توجيه متقدم لشبكات المزودين", "mpls"},
+            {"MPLS", "توجيه متقدم لشبكات المزودين", "mpls/interface"},
             {"Routing (التوجيه)", "جداول التوجيه والفلاتر", "routing/route"},
             {"System (النظام)", "الهوية، الموارد، النسخ الاحتياطي", "system/resource"},
             {"Queues (قوائم الانتظار)", "تحديد السرعة وعرض النطاق", "queue/simple"},
-            {"Dot1X", "المصادقة على مستوى المنفذ", "interface/dot1x"},
+            {"Dot1X", "المصادقة على مستوى المنفذ", "interface/dot1x/server"},
             {"Files (الملفات)", "الملفات المخزنة على الراوتر", "file"},
             {"Log (السجل)", "سجل الأحداث", "log"},
             {"New Terminal", "تنفيذ أوامر RouterOS", ""},
             {"RADIUS", "سيرفر المصادقة المركزي", "radius"},
-            {"Tools (أدوات)", "Ping, Traceroute, Torch", "tool/ping"},
-            {"Partition", "تقسيم موارد الراوتر", "partition"},
+            {"Tools (أدوات)", "Ping و Traceroute من الطرفية", ""},
+            {"Partition", "تقسيم موارد الراوتر", "partitions"},
             {"App (الحزم)", "الحزم والميزات", "system/package"},
             {"Container", "تشغيل Docker داخل الراوتر", "container"},
             {"Make Supout.rif", "إنشاء ملف تشخيصي للدعم", ""},
             {"Exit (خروج)", "إغلاق القائمة الجانبية", ""}
         };
+
+        final AlertDialog drawer = new AlertDialog.Builder(act).setView(sv).create();
 
         for (final String[] t : tools) {
             Button b = new Button(act);
@@ -60,24 +54,20 @@ public class ToolsHelper {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 8, 0, 8);
             b.setLayoutParams(lp);
-            b.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    AlertDialog.Builder ad = new AlertDialog.Builder(act);
-                    ad.setTitle(t[0]);
-                    ad.setMessage(t[1] + "\n\n" + (t[2].isEmpty() ? "هذه الأداة تتطلب أوامر خاصة." : "المسار: " + t[2]));
-                    ad.setPositiveButton("جلب البيانات", (d, w) -> {
-                        if (!t[2].isEmpty()) cb.runQuery(t[2], t[0]);
-                        else cb.showMessage("الأداة " + t[0] + " غير مدعومة بالكامل حالياً.");
-                    });
-                    ad.setNegativeButton("إلغاء", null);
-                    ad.show();
+            b.setOnClickListener(v -> {
+                drawer.dismiss();
+                if (t[0].startsWith("Exit")) return;
+                if (t[0].equals("New Terminal") || t[0].startsWith("Tools")) {
+                    act.terminal();
+                    return;
                 }
+                if (!act.ready()) return;
+                if (t[0].equals("Make Supout.rif")) act.command("/system sup-output name=supout.rif");
+                else act.page(new String[]{t[0], t[2], t[1], ""});
             });
             lay.addView(b);
         }
 
-        AlertDialog.Builder dialog = new AlertDialog.Builder(act);
-        dialog.setView(sv);
-        dialog.show();
+        drawer.show();
     }
 }

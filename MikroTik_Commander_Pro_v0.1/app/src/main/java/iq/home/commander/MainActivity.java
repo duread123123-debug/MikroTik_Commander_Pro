@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
  {"نسخة احتياطية","/system backup save name=manual","","تُحفظ داخل الراوتر."},
  {"إعادة تشغيل","/system reboot","","ينقطع الإنترنت دقيقة أو دقيقتين."}};
  static final String[][] LESSONS={{"الشبكة ببساطة","الإنترنت يدخل من منفذ WAN، والراوتر يوزعه على أجهزتك (LAN)."},{"DHCP","يعطي كل جهاز عنواناً تلقائياً."},{"DNS","دفتر أسماء: يحول google.com إلى عنوان رقمي."},{"NAT","كل أجهزتك تطلع للإنترنت بعنوان واحد."},{"Firewall","حارس الشبكة. القواعد تُقرأ من الأعلى للأسفل."},{"CGNAT","المزود يشارك العنوان العام، فلا يعمل فتح المنافذ."},{"VPN (WireGuard)","نفق مشفر للوصول إلى بيتك من الخارج."}};
- static final String[][] NAMES={{"host-name","الجهاز"},{"address","العنوان"},{"mac-address","MAC"},{"status","الحالة"},{"type","النوع"},{"running","متصل"},{"disabled","معطّل"},{"chain","السلسلة"},{"action","الإجراء"},{"protocol","البروتوكول"},{"dst-port","المنفذ"},{"src-mac-address","MAC المصدر"},{"port","المنفذ"},{"configuration.ssid","اسم الشبكة"},{"interface","الواجهة"},{"servers","الخوادم"},{"cpu-load","المعالج %"},{"free-memory","الذاكرة الفارغة (بايت)"},{"total-memory","كل الذاكرة (بايت)"},{"uptime","مدة التشغيل"},{"version","الإصدار"},{"board-name","الطراز"},{"target","الهدف"},{"max-limit","الحد"},{"size","الحجم"},{"time","الوقت"},{"message","الحدث"},{"comment","ملاحظة"}};
+ static final String[][] NAMES={{"host-name","الجهاز"},{"address","العنوان"},{"mac-address","MAC"},{"status","الحالة"},{"type","النوع"},{"running","متصل"},{"disabled","معطّل"},{"chain","السلسلة"},{"action","الإجراء"},{"protocol","البروتوكول"},{"dst-port","المنفذ"},{"src-mac-address","MAC المصدر"},{"port","المنفذ"},{"configuration.ssid","اسم الشبكة"},{"interface","الواجهة"},{"servers","الخوادم"},{"cpu-load","المعالج %"},{"free-memory","الذاكرة الفارغة (بايت)"},{"total-memory","كل الذاكرة (بايت)"},{"uptime","مدة التشغيل"},{"version","الإصدار"},{"board-name","الطراز"},{"target","الهدف"},{"max-limit","الحد"},{"size","الحجم"},{"time","الوقت"},{"message","الحدث"},{"comment","ملاحظة"},{"dst-address","الوجهة"},{"gateway","البوابة"}};
 
  public void onCreate(Bundle b){super.onCreate(b);SharedPreferences p=getPreferences(0);host=p.getString("h","192.168.88.1");user=p.getString("u","");home();}
  public void onBackPressed(){if(home)super.onBackPressed();else home();}
@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
   EditText h=input("IP الراوتر",host),u=input("اسم المستخدم",user),p=input("كلمة المرور",pass);p.setInputType(129);
   button("دخول وفحص الاتصال",()->{host=h.getText().toString().trim();user=u.getText().toString().trim();pass=p.getText().toString();getPreferences(0).edit().putString("h",host).putString("u",user).apply();if(ready())request("GET","system/resource",null,r->message("✅ متصل",new JSONObject(r).optString("board-name")));});
   button("👷 المهندس: افحص شبكتي",()->{if(ready())engineer();});
+  button("📋 أدوات الراوتر",()->ToolsHelper.openDrawer(this));
   text("المراقبة والإعدادات",19,CYAN);for(String[] g:PAGES)button(g[0],()->{if(ready())page(g);});
   text("التحكم",19,CYAN);button("⚙️ مهام جاهزة",this::tasks);button("⌨️ الطرفية: كل أوامر RouterOS",this::terminal);
   button("🎓 تعلّم",()->{screen("🎓 تعلّم");for(String[] l:LESSONS)card(l[0]+"\n"+l[1],-1);});}
@@ -57,7 +58,7 @@ public class MainActivity extends Activity {
  void change(String what,String method,String path,String json,Done done){new AlertDialog.Builder(this).setTitle("تأكيد التغيير").setMessage(what+"\n\nتُحفظ نسخة احتياطية (app-auto) أولاً.").setNegativeButton("إلغاء",null).setPositiveButton("نفّذ",(d,w)->request("POST","system/backup/save","{\"name\":\"app-auto\"}",x->request(method,path,json,done))).show();}
  void command(String cmd){try{change(cmd,"POST","execute",new JSONObject().put("script",cmd).put("as-string","true").toString(),r->{String out=r.startsWith("{")?new JSONObject(r).optString("ret"):r;message("النتيجة",out.isEmpty()?"تم ✅":out);});}catch(JSONException e){message("خطأ",e.getMessage());}}
 
- void page(String[] g){screen(g[0]);card("💡 "+g[2],-1);card("👷 "+g[3],WARN);button("🔄 تحديث",()->page(g));
+ void page(String[] g){screen(g[0]);card("💡 "+g[2],-1);if(!g[3].isEmpty())card("👷 "+g[3],WARN);button("🔄 تحديث",()->page(g));
   request("GET",g[1],null,r->{JSONArray a=r.startsWith("[")?new JSONArray(r):new JSONArray().put(new JSONObject(r));if(a.length()==0)card("لا توجد عناصر",GRAY);boolean log=g[1].equals("log");
    for(int i=0;i<Math.min(a.length(),100);i++){JSONObject o=a.getJSONObject(log?a.length()-1-i:i);StringBuilder s=new StringBuilder("▪ "+o.optString("name",o.optString("host-name",g[0])));
     for(String[] n:NAMES)if(o.has(n[0])){String v=o.optString(n[0]);s.append("\n").append(n[1]).append(": ").append(v.equals("true")?"نعم":v.equals("false")?"لا":v);}
