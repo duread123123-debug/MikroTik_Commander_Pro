@@ -17,7 +17,15 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Restore signing key
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          test -n "$KS" || { echo "KEYSTORE_B64 secret is missing"; exit 1; }
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/app.p12"
       - name: Build debug APK
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/app.p12
         run: gradle --no-daemon assembleDebug
         working-directory: MikroTik_Commander_Pro_v0.1
       - uses: actions/upload-artifact@v4
