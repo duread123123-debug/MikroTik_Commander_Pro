@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     final Insights insights = new Insights(this);
     final Vpn vpn = new Vpn(this);
     final NasFiles files = new NasFiles(this);
+    final Explorer explorer = new Explorer(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -66,7 +67,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         api.host = prefs.getString("h", "192.168.88.1");
         api.user = prefs.getString("u", "");
-        api.https = prefs.getString("s", "0").equals("1");
+        api.https = prefs.getString("s", "1").equals("1");
         api.pin = prefs.getString("pin:" + api.host, "");
         open(this::login);
     }
@@ -211,7 +212,8 @@ public class MainActivity extends Activity {
     String blockScript(String mac) {
         String tag = "app-block-" + mac;
         String add = "/ip firewall filter add chain=forward src-mac-address=" + mac + " action=drop comment=\"" + tag + "\"";
-        return "/ip firewall filter remove [find where comment=\"" + tag + "\"]; :local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={" + add + " place-before=($r->0)} else={" + add + "}; " + kick("[find where mac-address=" + mac + "]");
+        return "/ip firewall filter remove [find where comment=\"" + tag + "\"]; :local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={" + add + " place-before=($r->0)} else={" + add + "}; "
+            + "/ipv6 firewall filter remove [find where comment=\"" + tag + "\"]; :local s [/ipv6 firewall filter find where dynamic=no]; :if ([:len $s] > 0) do={" + add.replace("/ip firewall", "/ipv6 firewall") + " place-before=($s->0)} else={" + add.replace("/ip firewall", "/ipv6 firewall") + "}; " + kick("[find where mac-address=" + mac + "]");
     }
 
     String kick(String leases) {
@@ -343,6 +345,7 @@ public class MainActivity extends Activity {
         button("📶 الواي فاي السهل", color(2), () -> open(wifi::screen));
         tiles("📈 الاستهلاك", () -> open(insights::usage), "💾 حفظ الإعدادات", insights::backup);
         button("🛡 الوصول من خارج البيت (WireGuard)", color(2), () -> open(vpn::screen));
+        button("🗂 كل قوائم الراوتر (من الجهاز)", color(2), () -> open(() -> explorer.menu("")));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));
@@ -504,7 +507,7 @@ public class MainActivity extends Activity {
             String n = names.get(w);
             Done ok = r -> { Toast.makeText(this, "تم ✅", Toast.LENGTH_SHORT).show(); refresh(); };
             String item = path + "/" + id, tag = "app-block-" + mac;
-            String unblock = "/ip firewall filter remove [find where comment=\"" + tag + "\"]";
+            String unblock = "/ip firewall filter remove [find where comment=\"" + tag + "\"]; /ipv6 firewall filter remove [find where comment=\"" + tag + "\"]";
             if (n.startsWith("📄")) message(t.name, describe(o, 1000));
             else if (n.startsWith("✏️")) editor(t, o, single);
             else if (n.startsWith("✅") || n.startsWith("⏸"))

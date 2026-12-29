@@ -46,7 +46,7 @@ final class Extras {
             if (w == 0) ask("اسم الجهاز", new String[]{"الاسم"}, v -> a.change("تسمية الجهاز: " + v[0], "PATCH", "ip/dhcp-server/lease/" + id,
                 new JSONObject().put("comment", v[0]).toString(), x -> a.refresh()));
             else if (w == 1) a.execute(a.blockScript(mac), false);
-            else if (w == 2) a.execute("/ip firewall filter remove [find where comment=\"app-block-" + mac + "\"]", false);
+            else if (w == 2) a.execute("/ip firewall filter remove [find where comment=\"app-block-" + mac + "\"]; /ipv6 firewall filter remove [find where comment=\"app-block-" + mac + "\"]", false);
             else if (w == 3) ask("تحديد السرعة", new String[]{"الرفع مثل 5M", "التنزيل مثل 20M"}, v -> {
                 if (!v[0].matches("\\d+[kKMG]") || !v[1].matches("\\d+[kKMG]")) { a.message("خطأ", "اكتب مثل 5M أو 512k"); return; }
                 a.execute(unlimit + "; /queue simple add name=\"app-limit-" + ip + "\" target=" + ip + "/32 max-limit=" + v[0] + "/" + v[1]
