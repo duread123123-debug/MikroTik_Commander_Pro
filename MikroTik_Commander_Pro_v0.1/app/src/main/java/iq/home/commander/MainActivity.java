@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
  EditText input(String hint,String value){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setText(value);e.setTextColor(-1);e.setHintTextColor(GRAY);body.addView(e);return e;}
  boolean ready(){if(!user.isEmpty()&&!pass.isEmpty())return true;Toast.makeText(this,"سجّل الدخول أولاً",0).show();return false;}
 
- void home(){ button("📋 أدوات الراوتر (24 أداة)", () -> ToolsHelper.openDrawer(this, new ToolsHelper.QueryCallback() { public void runQuery(String p, String l) { query(p, l); } public void showMessage(String m) { show(m); } }));screen("◈ MikroTik Commander Pro");home=true;
+ void home(){screen("◈ MikroTik Commander Pro");home=true;
   EditText h=input("IP الراوتر",host),u=input("اسم المستخدم",user),p=input("كلمة المرور",pass);p.setInputType(129);
   button("دخول وفحص الاتصال",()->{host=h.getText().toString().trim();user=u.getText().toString().trim();pass=p.getText().toString();getPreferences(0).edit().putString("h",host).putString("u",user).apply();if(ready())request("GET","system/resource",null,r->message("✅ متصل",new JSONObject(r).optString("board-name")));});
   button("👷 المهندس: افحص شبكتي",()->{if(ready())engineer();});
