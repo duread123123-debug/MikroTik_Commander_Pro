@@ -106,37 +106,58 @@ final class Explorer {
         return t != null ? t.desc : info(path.substring(path.lastIndexOf('/') + 1));
     }
 
-    /** كل الأوامر الجاهزة بمكان واحد مع بحث. */
+    /** مكتبة الأوامر: زر لكل قسم، والبحث يعرض النتائج مباشرة. */
     void library() {
-        a.screen("📚 مكتبة الأوامر", "ابحث بالعربي أو باسم الأمر");
-        EditText q = a.field("مثلاً: DNS أو واي فاي أو reboot", "");
+        a.screen("📚 مكتبة الأوامر", "اختر القسم أو ابحث");
+        EditText q = a.field("بحث: DNS أو واي فاي أو reboot", "");
         android.widget.LinearLayout root = a.body, list = new android.widget.LinearLayout(a);
         list.setOrientation(android.widget.LinearLayout.VERTICAL);
         root.addView(list);
         MainActivity.Typed fill = key -> {
             list.removeAllViews();
             a.body = list;
-            for (String e : Pack.ALL) {
-                if (e.startsWith("#")) { if (key.isEmpty()) a.text(e.substring(1), 20, a.color(2)); continue; }
-                String[] p = e.split("\\|");
-                String script = p[2].replace('\'', '"');
-                if (!e.toLowerCase().contains(key)) continue;
-                boolean read = p[0].equals("?");
-                a.card((read ? "🔍 " : "⚡ ") + p[1] + "\n" + p[3] + "\n" + script, a.color(3), () -> a.open(() -> a.command(new ToolsHelper.Cmd(p[1], script, read))));
+            if (key.isEmpty()) sections();
+            else {
+                for (String e : Pack.ALL) if (!e.startsWith("#") && e.toLowerCase().contains(key)) packed(e);
+                for (String e : EXAMPLES) {
+                    String[] p = e.split("\\|");
+                    if (e.toLowerCase().contains(key)) entry(p[1], p[2].replace('\'', '"'), p[3]);
+                }
+                for (ToolsHelper.Group g : ToolsHelper.GROUPS)
+                    for (ToolsHelper.Tool t : g.tools)
+                        for (ToolsHelper.Cmd c : t.cmds)
+                            if ((c.title + c.script + t.desc + t.name).toLowerCase().contains(key)) entry(c.title, c.script, t.desc);
             }
-            if (key.isEmpty()) a.text("📂 أوامر الأقسام", 20, a.color(2));
-            for (String e : EXAMPLES) {
-                String[] p = e.split("\\|");
-                if (e.toLowerCase().contains(key)) entry(p[1], p[2].replace('\'', '"'), p[3]);
-            }
-            for (ToolsHelper.Group g : ToolsHelper.GROUPS)
-                for (ToolsHelper.Tool t : g.tools)
-                    for (ToolsHelper.Cmd c : t.cmds)
-                        if ((c.title + c.script + t.desc + t.name).toLowerCase().contains(key)) entry(c.title, c.script, t.desc);
             a.body = root;
         };
         a.watch(q, fill);
         fill.on("");
+    }
+
+    private void sections() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<Runnable> opens = new java.util.ArrayList<>();
+        for (int i = 0; i < Pack.ALL.length; i++) {
+            if (!Pack.ALL[i].startsWith("#")) continue;
+            int start = i, count = 0;
+            while (start + count + 1 < Pack.ALL.length && !Pack.ALL[start + count + 1].startsWith("#")) count++;
+            int total = count;
+            String title = Pack.ALL[i].substring(1);
+            names.add(title + "\n" + total + " أمر");
+            opens.add(() -> a.open(() -> {
+                a.screen(title, "🔍 فحص فقط  •  ⚡ يغير الإعدادات");
+                for (int n = 1; n <= total; n++) packed(Pack.ALL[start + n]);
+            }));
+        }
+        for (int i = 0; i + 1 < names.size(); i += 2) a.tiles(names.get(i), opens.get(i), names.get(i + 1), opens.get(i + 1));
+        if (names.size() % 2 == 1) a.button(names.get(names.size() - 1), a.color(2), opens.get(names.size() - 1));
+    }
+
+    private void packed(String e) {
+        String[] p = e.split("\\|");
+        String script = p[2].replace('\'', '"');
+        boolean read = p[0].equals("?");
+        a.card((read ? "🔍 " : "⚡ ") + p[1] + "\n" + p[3] + "\n" + script, a.color(3), () -> a.open(() -> a.command(new ToolsHelper.Cmd(p[1], script, read))));
     }
 
     private void entry(String title, String script, String why) {
