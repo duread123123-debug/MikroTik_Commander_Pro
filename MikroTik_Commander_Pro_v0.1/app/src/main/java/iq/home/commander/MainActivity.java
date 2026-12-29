@@ -346,6 +346,7 @@ public class MainActivity extends Activity {
         tiles("📈 الاستهلاك", () -> open(insights::usage), "💾 حفظ الإعدادات", insights::backup);
         button("🛡 الوصول من خارج البيت (WireGuard)", color(2), () -> open(vpn::screen));
         button("🗂 كل قوائم الراوتر (من الجهاز)", color(2), () -> open(() -> explorer.menu("")));
+        button("📚 مكتبة الأوامر الجاهزة", color(2), () -> open(explorer::library));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));
@@ -601,6 +602,8 @@ public class MainActivity extends Activity {
     /** أمر جاهز: نملأ الخانات {..} ثم نعرض الأمر النهائي. */
     void command(ToolsHelper.Cmd c) {
         screen(c.title, c.readOnly ? "أمر فحص، لا يغيّر الإعدادات." : "هذا الأمر يغيّر إعدادات الراوتر.");
+        String why = Explorer.explain(c.script);
+        if (!why.isEmpty()) card("💡 الشرح:\n" + why, color(3), null);
         List<String> names = new ArrayList<>();
         List<EditText> fields = new ArrayList<>();
         // الخانة تبدأ بحرف عربي أو لاتيني كبير، فلا تختلط بأقواس سكربت RouterOS
