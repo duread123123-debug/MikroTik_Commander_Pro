@@ -1,5 +1,5 @@
 package iq.home.commander;
-import android.app.*;import android.os.*;import android.graphics.Color;import android.graphics.Typeface;import android.content.*;import android.view.*;import android.widget.*;import org.json.*;import java.net.*;import java.io.*;import java.util.*;import javax.net.ssl.HttpURLConnection;
+import android.app.*;import android.os.*;import android.graphics.Color;import android.graphics.Typeface;import android.content.*;import android.view.*;import android.widget.*;import org.json.*;import java.net.*;import java.io.*;import java.util.*;import java.net.HttpURLConnection;
 public class MainActivity extends Activity {
  LinearLayout root,body; EditText host,user,pass,nas,mac; TextView output; String h="",u="",pw=""; int navy=0xff0b1220,card=0xff18243a,cyan=0xff48d5df; Handler handler=new Handler();
  TextView text(String s,int size,int color){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);t.setPadding(18,14,18,14);t.setTextDirection(View.TEXT_DIRECTION_RTL);return t;}
