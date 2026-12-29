@@ -85,6 +85,8 @@ final class Nas {
 
         a.text("المراقبة عبر SSH", 18, a.color(3));
         a.card("فعّل SSH من ADM: Services ثم Terminal. جرّب المستخدم root بكلمة مرور admin. بعض الأوامر قد لا تتوفر على إصدارك.", a.color(4), null);
+        a.button("📊 لوحة حية (حرارة ومساحة و RAID)", a.color(2), () -> { keep.run(); a.open(this::dashboard); });
+        a.button("🐳 تشغيل وإيقاف Docker", a.color(2), () -> { keep.run(); a.open(this::docker); });
         for (String[] c : CHECKS)
             a.card(c[0] + "\n" + c[2], a.color(3), () -> { keep.run(); ssh(c[1], c[0]); });
 
@@ -99,6 +101,42 @@ final class Nas {
         a.text("الطاقة", 18, a.color(3));
         a.button("🔁 إعادة تشغيل NAS", MainActivity.WARN, () -> { keep.run(); confirm("إعادة تشغيل NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; reboot", "إعادة التشغيل")); });
         a.button("⏻ إطفاء NAS", MainActivity.DANGER, () -> { keep.run(); confirm("إطفاء NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; poweroff", "الإطفاء")); });
+    }
+
+    private void dashboard() {
+        a.screen("📊 لوحة NAS", "تتحدث كل 10 ثوانٍ");
+        TextView card = a.card("جارٍ القراءة...", a.color(3), null);
+        card.setTextDirection(View.TEXT_DIRECTION_LTR);
+        poll(a.gen, card);
+    }
+
+    private void poll(int g, TextView card) {
+        if (g != a.gen || a.isDestroyed()) return;
+        run("echo '== TEMP'; " + CHECKS[3][1] + "; echo '== DISK'; df -h | grep -E 'Filesystem|/volume[0-9]+$'; echo '== RAID'; cat /proc/mdstat; echo '== LOAD'; uptime", "لوحة NAS", r -> {
+            boolean bad = r.matches("(?s).*\\[U*_[U_]*\\].*");
+            card.setText((bad ? "⚠️ RAID: قرص ناقص!\n\n" : "") + r);
+            card.postDelayed(() -> poll(g, card), 10000);
+        });
+    }
+
+    private void docker() {
+        a.screen("🐳 Docker", "اضغط على حاوية لتشغيلها أو إيقافها");
+        a.button("🔄 تحديث", a.color(4), a::refresh);
+        String sudo = pref("user", "root").equals("root") ? "" : "sudo -S -p '' ";
+        run(sudo + "docker ps -a --format '{{.Names}}|{{.State}}'", "Docker", r -> {
+            int count = 0;
+            for (String line : r.split("\n")) {
+                String[] p = line.trim().split("\\|");
+                if (p.length != 2 || !p[0].matches("[A-Za-z0-9_.-]+")) continue;
+                count++;
+                boolean up = p[1].equals("running");
+                String verb = up ? "stop" : "start";
+                a.card((up ? "🟢 " : "⚪ ") + p[0] + "\n" + (up ? "تعمل، اضغط للإيقاف" : "متوقفة، اضغط للتشغيل"), a.color(3),
+                    () -> confirm((up ? "إيقاف " : "تشغيل ") + p[0] + "؟",
+                        () -> run(sudo + "docker " + verb + " " + p[0], "Docker", x -> { a.message("Docker", x); a.refresh(); })));
+            }
+            if (count == 0) a.card(r.trim().isEmpty() ? "لا توجد حاويات" : r, a.color(4), null);
+        });
     }
 
     private static String text(EditText e) { return e.getText().toString().trim(); }
@@ -202,6 +240,10 @@ final class Nas {
     }
 
     private void ssh(String command, String title) {
+        run(command, title, r -> a.message(title, r.trim().isEmpty() ? "تم (بدون نتيجة)" : r));
+    }
+
+    private void run(String command, String title, MainActivity.Done done) {
         String ip = pref("ip", ""), user = pref("user", "root");
         if (!validIp(ip)) return;
         if (password.isEmpty()) { a.message("تنبيه", "اكتب كلمة مرور SSH"); return; }
@@ -223,6 +265,8 @@ final class Nas {
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 // مسارات ADM الإضافية، ودمج رسائل الخطأ مع النتيجة
                 channel.setCommand("export PATH=$PATH:/usr/builtin/bin:/usr/builtin/sbin:/usr/local/bin:/usr/sbin:/sbin; { " + command + "; } 2>&1");
+                if (command.startsWith("sudo -S"))
+                    channel.setInputStream(new java.io.ByteArrayInputStream((password + "\n").getBytes("UTF-8")));
                 InputStream in = channel.getInputStream();
                 channel.connect(10000);
                 byte[] buf = new byte[4096];
@@ -240,14 +284,14 @@ final class Nas {
             } finally {
                 session.disconnect();
             }
-        }, r -> a.message(title, r.trim().isEmpty() ? "تم (بدون نتيجة)" : r), error -> {
+        }, done, error -> {
             if (unknownKey == null) {
                 a.message("تعذر الاتصال بـ NAS", error + "\n\nتأكد من تفعيل SSH ومن الاسم وكلمة المرور.");
                 return;
             }
             String key = unknownKey;
             confirm((pinned.isEmpty() ? "أول اتصال SSH بهذا الجهاز." : "⚠️ تغيّر مفتاح NAS! لا توافق إلا إذا أعدت تنصيبه.")
-                + "\n\nالبصمة SHA-256:\n" + key + "\n\nهل تثق به؟", () -> { save("key:" + ip, key); ssh(command, title); });
+                + "\n\nالبصمة SHA-256:\n" + key + "\n\nهل تثق به؟", () -> { save("key:" + ip, key); run(command, title, done); });
         });
     }
 }
