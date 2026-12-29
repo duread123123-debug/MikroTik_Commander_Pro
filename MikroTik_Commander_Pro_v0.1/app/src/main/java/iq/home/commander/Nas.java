@@ -87,6 +87,7 @@ final class Nas {
         a.card("فعّل SSH من ADM: Services ثم Terminal. جرّب المستخدم root بكلمة مرور admin. بعض الأوامر قد لا تتوفر على إصدارك.", a.color(4), null);
         a.button("📊 لوحة حية (حرارة ومساحة و RAID)", a.color(2), () -> { keep.run(); a.open(this::dashboard); });
         a.button("🐳 تشغيل وإيقاف Docker", a.color(2), () -> { keep.run(); a.open(this::docker); });
+        a.button("📁 تصفح الملفات", a.color(2), () -> { keep.run(); a.open(a.files::screen); });
         for (String[] c : CHECKS)
             a.card(c[0] + "\n" + c[2], a.color(3), () -> { keep.run(); ssh(c[1], c[0]); });
 
@@ -237,6 +238,18 @@ final class Nas {
             public HostKey[] getHostKey() { return new HostKey[0]; }
             public HostKey[] getHostKey(String host, String type) { return new HostKey[0]; }
         };
+    }
+
+    com.jcraft.jsch.Session session() throws Exception {
+        String ip = pref("ip", ""), key = pref("key:" + ip, "");
+        if (key.isEmpty() || password.isEmpty()) throw new Exception("اكتب كلمة مرور SSH وافتح \"نظرة عامة\" مرة حتى توافق على مفتاح الجهاز");
+        JSch jsch = new JSch();
+        jsch.setHostKeyRepository(keys(key));
+        com.jcraft.jsch.Session s = jsch.getSession(pref("user", "root"), ip, Integer.parseInt(pref("port", "22")));
+        s.setPassword(password);
+        s.setConfig("StrictHostKeyChecking", "yes");
+        s.setConfig("PreferredAuthentications", "password,keyboard-interactive");
+        return s;
     }
 
     private void ssh(String command, String title) {

@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     final Vault vault = new Vault(this);
     final Wifi wifi = new Wifi(this);
     final Insights insights = new Insights(this);
+    final Vpn vpn = new Vpn(this);
+    final NasFiles files = new NasFiles(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -80,6 +82,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, android.content.Intent data) {
         if (code == Insights.SAVE && result == RESULT_OK && data != null) insights.write(data.getData());
+        if ((code == NasFiles.DOWN || code == NasFiles.UP) && result == RESULT_OK && data != null) files.result(code, data.getData());
     }
 
     // ───── عناصر الواجهة ─────
@@ -339,6 +342,7 @@ public class MainActivity extends Activity {
         tiles("⭐ المفضلة", () -> open(extras::favorites), "🎓 دليل", () -> open(extras::lessons));
         button("📶 الواي فاي السهل", color(2), () -> open(wifi::screen));
         tiles("📈 الاستهلاك", () -> open(insights::usage), "💾 حفظ الإعدادات", insights::backup);
+        button("🛡 الوصول من خارج البيت (WireGuard)", color(2), () -> open(vpn::screen));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));

@@ -29,7 +29,7 @@ final class Wifi {
                 a.text(ssid + "  (" + name + ")", 18, a.color(3));
                 a.button("✏️ تغيير الاسم والرمز", a.color(2), () -> form("تغيير الشبكة", ssid, (s, p) ->
                     a.change("الشبكة: " + s, "PATCH", "interface/wifi/" + id, body(s, p).toString(), x -> a.refresh())));
-                if (!pass.isEmpty()) a.button("🔳 مشاركة QR", a.color(4), () -> qr(ssid, pass));
+                if (!pass.isEmpty()) a.button("🔳 مشاركة QR", a.color(4), () -> showQr(ssid, "WIFI:T:WPA;S:" + esc(ssid) + ";P:" + esc(pass) + ";;"));
                 if (o.optString("master-interface").isEmpty())
                     a.button("👥 إضافة شبكة ضيوف", a.color(4), () -> guest(name));
             }
@@ -82,9 +82,9 @@ final class Wifi {
 
     private static String esc(String s) { return s.replaceAll("([\\\\;,:\"])", "\\\\$1"); }
 
-    private void qr(String ssid, String pass) {
+    void showQr(String title, String content) {
         try {
-            BitMatrix m = new QRCodeWriter().encode("WIFI:T:WPA;S:" + esc(ssid) + ";P:" + esc(pass) + ";;",
+            BitMatrix m = new QRCodeWriter().encode(content,
                 BarcodeFormat.QR_CODE, 600, 600, Collections.singletonMap(EncodeHintType.CHARACTER_SET, "UTF-8"));
             Bitmap b = Bitmap.createBitmap(600, 600, Bitmap.Config.RGB_565);
             for (int x = 0; x < 600; x++)
@@ -92,7 +92,7 @@ final class Wifi {
             ImageView v = new ImageView(a);
             v.setImageBitmap(b);
             v.setAdjustViewBounds(true);
-            new AlertDialog.Builder(a).setTitle(ssid).setView(v).setPositiveButton("تم", null).show();
+            new AlertDialog.Builder(a).setTitle(title).setView(v).setPositiveButton("تم", null).show();
         } catch (Exception e) {
             a.message("خطأ", String.valueOf(e.getMessage()));
         }
