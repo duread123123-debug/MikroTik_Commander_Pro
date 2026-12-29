@@ -2,7 +2,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [master]
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -19,9 +19,9 @@ jobs:
           gradle-version: '8.9'
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+        working-directory: MikroTik_Commander_Pro_v0.1
       - uses: actions/upload-artifact@v4
         with:
           name: MikroTik-Commander-Pro-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: MikroTik_Commander_Pro_v0.1/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-# trigger
