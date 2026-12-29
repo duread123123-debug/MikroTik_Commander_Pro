@@ -1,73 +1,272 @@
 package iq.home.commander;
 
-import android.app.AlertDialog;
-import android.graphics.Color;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-
-public class ToolsHelper {
-    public static void openDrawer(final MainActivity act) {
-        ScrollView sv = new ScrollView(act);
-        LinearLayout lay = new LinearLayout(act);
-        lay.setOrientation(LinearLayout.VERTICAL);
-        lay.setPadding(30, 30, 30, 30);
-        lay.setBackgroundColor(Color.parseColor("#121212"));
-        sv.addView(lay);
-
-        String[][] tools = {
-            {"WiFi (اللاسلكي)", "إدارة شبكات الواي فاي والأمان والضيوف", "interface/wifi"},
-            {"Interfaces (الواجهات)", "عرض جميع المنافذ وحالتها", "interface"},
-            {"WireGuard", "إدارة أنفاق VPN الحديثة", "interface/wireguard"},
-            {"Bridge (الجسر)", "دمج المنافذ لشبكة واحدة", "interface/bridge"},
-            {"PPP", "إدارة اتصالات PPPoE و L2TP", "ppp/secret"},
-            {"Switch", "إعدادات السويتش الداخلي", "interface/ethernet/switch"},
-            {"IP (بروتوكول الإنترنت)", "العناوين والمسارات و DHCP", "ip/address"},
-            {"IPv6", "عناوين الجيل السادس", "ipv6/address"},
-            {"MPLS", "توجيه متقدم لشبكات المزودين", "mpls/interface"},
-            {"Routing (التوجيه)", "جداول التوجيه والفلاتر", "routing/route"},
-            {"System (النظام)", "الهوية، الموارد، النسخ الاحتياطي", "system/resource"},
-            {"Queues (قوائم الانتظار)", "تحديد السرعة وعرض النطاق", "queue/simple"},
-            {"Dot1X", "المصادقة على مستوى المنفذ", "interface/dot1x/server"},
-            {"Files (الملفات)", "الملفات المخزنة على الراوتر", "file"},
-            {"Log (السجل)", "سجل الأحداث", "log"},
-            {"New Terminal", "تنفيذ أوامر RouterOS", ""},
-            {"RADIUS", "سيرفر المصادقة المركزي", "radius"},
-            {"Tools (أدوات)", "Ping و Traceroute من الطرفية", ""},
-            {"Partition", "تقسيم موارد الراوتر", "partitions"},
-            {"App (الحزم)", "الحزم والميزات", "system/package"},
-            {"Container", "تشغيل Docker داخل الراوتر", "container"},
-            {"Make Supout.rif", "إنشاء ملف تشخيصي للدعم", ""},
-            {"Exit (خروج)", "إغلاق القائمة الجانبية", ""}
-        };
-
-        final AlertDialog drawer = new AlertDialog.Builder(act).setView(sv).create();
-
-        for (final String[] t : tools) {
-            Button b = new Button(act);
-            b.setText(t[0]);
-            b.setAllCaps(false);
-            b.setTextColor(Color.WHITE);
-            b.setBackgroundColor(Color.parseColor("#1F6F78"));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 8, 0, 8);
-            b.setLayoutParams(lp);
-            b.setOnClickListener(v -> {
-                drawer.dismiss();
-                if (t[0].startsWith("Exit")) return;
-                if (t[0].equals("New Terminal") || t[0].startsWith("Tools")) {
-                    act.terminal();
-                    return;
-                }
-                if (!act.ready()) return;
-                if (t[0].equals("Make Supout.rif")) act.command("/system sup-output name=supout.rif");
-                else act.page(new String[]{t[0], t[2], t[1], ""});
-            });
-            lay.addView(b);
-        }
-
-        drawer.show();
+/** دليل الأدوات: كل قائمة في RouterOS مع شرحها وأوامرها الجاهزة. */
+final class ToolsHelper {
+    static final class Cmd {
+        final String title, script; final boolean readOnly;
+        Cmd(String t, String s, boolean r) { title = t; script = s; readOnly = r; }
     }
+    static final class Tool {
+        final String name, path, desc; final Cmd[] cmds;
+        Tool(String n, String p, String d, Cmd[] c) { name = n; path = p; desc = d; cmds = c; }
+    }
+    static final class Group {
+        final String icon, name, desc; final Tool[] tools;
+        Group(String i, String n, String d, Tool... t) { icon = i; name = n; desc = d; tools = t; }
+    }
+
+    private static Tool t(String n, String p, String d, Cmd... c) { return new Tool(n, p, d, c); }
+    /** أمر يغيّر الإعدادات: يحتاج تأكيد ونسخة احتياطية. */
+    private static Cmd c(String t, String s) { return new Cmd(t, s, false); }
+    /** أمر قراءة أو فحص فقط. */
+    private static Cmd r(String t, String s) { return new Cmd(t, s, true); }
+
+    static final Group[] GROUPS = {
+    new Group("📶", "WiFi", "الشبكة اللاسلكية",
+        t("WiFi", "interface/wifi", "واجهات البث لكل تردد. منها تشغّل أو تطفي الشبكة وتشوف اسمها.",
+            c("تغيير اسم ورمز الواي فاي", "/interface wifi set [find where !master-interface] configuration.ssid=\"{اسم الشبكة}\" security.authentication-types=wpa2-psk,wpa3-psk security.passphrase=\"{الرمز 8 أحرف أو أكثر}\""),
+            c("إنشاء شبكة ضيوف", "/interface wifi add name=guest master-interface={الواجهة الرئيسية مثل wifi1} configuration.ssid=\"{اسم شبكة الضيوف}\" security.authentication-types=wpa2-psk security.passphrase=\"{رمز الضيوف}\" disabled=no"),
+            r("فحص القنوات القريبة (يقطع الواي فاي لحظات)", "/interface wifi scan {الواجهة مثل wifi1} duration=5")),
+        t("CAP", "interface/wifi/cap", "يجعل هذا الراوتر نقطة وصول يديرها راوتر آخر."),
+        t("CAPsMAN", "interface/wifi/capsman", "إدارة مركزية لعدة نقاط وصول من هذا الراوتر."),
+        t("Network", "interface/wifi/network", "تعريف الشبكات اللاسلكية (متوفر حسب الإصدار)."),
+        t("Configuration", "interface/wifi/configuration", "قوالب إعداد جاهزة: الاسم والدولة والوضع."),
+        t("Channel", "interface/wifi/channel", "التردد وعرض القناة. تغييرها يقلل التشويش من الجيران."),
+        t("Security", "interface/wifi/security", "قوالب الحماية: WPA2 / WPA3 والرمز."),
+        t("AAA", "interface/wifi/aaa", "المصادقة والمحاسبة عبر سيرفر RADIUS."),
+        t("Datapath", "interface/wifi/datapath", "أين تذهب بيانات الواي فاي: أي Bridge وأي VLAN."),
+        t("Interworking", "interface/wifi/interworking", "إعدادات Hotspot 2.0 للتجوال بين الشبكات."),
+        t("Steering", "interface/wifi/steering", "يوجّه الجهاز إلى أفضل تردد أو نقطة وصول."),
+        t("Registration", "interface/wifi/registration-table", "الأجهزة المتصلة بالواي فاي الآن مع قوة الإشارة."),
+        t("Access List", "interface/wifi/access-list", "السماح أو منع أجهزة محددة حسب عنوان MAC.",
+            c("منع جهاز من الواي فاي", "/interface wifi access-list add mac-address={MAC الجهاز} action=reject")),
+        t("Provisioning", "interface/wifi/provisioning", "قواعد توزيع الإعدادات تلقائياً على نقاط CAP."),
+        t("Radios", "interface/wifi/radio", "معلومات قطع الراديو وقدراتها."),
+        t("Radios Settings", "interface/wifi/radio/settings", "إعدادات إضافية لقطع الراديو."),
+        t("Remote CAP", "interface/wifi/capsman/remote-cap", "نقاط الوصول المرتبطة بـ CAPsMAN.")),
+
+    new Group("🔌", "Interfaces", "المنافذ والأنفاق",
+        t("Interface", "interface", "كل المنافذ الحقيقية والافتراضية. running يعني متصل.",
+            r("سرعة المنفذ الآن", "/interface monitor-traffic {اسم المنفذ مثل ether1} once")),
+        t("Detect Internet", "interface/detect-internet", "يكتشف تلقائياً أي منفذ عليه إنترنت."),
+        t("Interface List", "interface/list", "مجموعات منافذ مثل WAN و LAN تستخدمها قواعد الحماية."),
+        t("List Members", "interface/list/member", "أي منفذ ينتمي لأي مجموعة."),
+        t("Ethernet", "interface/ethernet", "المنافذ السلكية: السرعة والاسم و PoE."),
+        t("EoIP Tunnel", "interface/eoip", "نفق MikroTik يربط شبكتين كأنهما كيبل واحد."),
+        t("IP Tunnel", "interface/ipip", "نفق IPIP بسيط بين راوترين (بدون تشفير)."),
+        t("GRE Tunnel", "interface/gre", "نفق GRE متوافق مع أغلب الأجهزة (بدون تشفير)."),
+        t("VLAN", "interface/vlan", "تقسيم الشبكة إلى شبكات منطقية منفصلة.",
+            c("إنشاء VLAN", "/interface vlan add name=vlan{رقم VLAN} vlan-id={رقم VLAN} interface={المنفذ مثل bridge}")),
+        t("VXLAN", "interface/vxlan", "تمديد الشبكات فوق IP، للشبكات الكبيرة."),
+        t("VRRP", "interface/vrrp", "راوتر احتياطي يأخذ مكان الأساسي عند تعطله."),
+        t("VETH", "interface/veth", "منافذ افتراضية للحاويات Container."),
+        t("MACsec", "interface/macsec", "تشفير على مستوى الكيبل."),
+        t("MACVLAN", "interface/macvlan", "عدة عناوين MAC على منفذ واحد."),
+        t("Bonding", "interface/bonding", "دمج منفذين أو أكثر لزيادة السرعة أو الاحتياط."),
+        t("LTE", "interface/lte", "مودم الشريحة 4G/5G."),
+        t("Modem (PPP)", "interface/ppp-client", "اتصال عبر مودم USB قديم.")),
+
+    new Group("🛡", "WireGuard", "VPN حديث ومشفر",
+        t("WireGuard", "interface/wireguard", "واجهات VPN للوصول إلى بيتك بأمان من الخارج.",
+            c("إنشاء سيرفر WireGuard", "/interface wireguard add name=wg1 listen-port={المنفذ مثل 13231}; /ip address add address={عنوان النفق مثل 10.10.10.1/24} interface=wg1; /ip firewall filter add chain=input protocol=udp dst-port={المنفذ مثل 13231} action=accept comment=app-wg place-before=([/ip firewall filter find where dynamic=no]->0)")),
+        t("Peers", "interface/wireguard/peers", "الأجهزة المسموح لها بالاتصال ومفاتيحها.",
+            c("إضافة جهاز", "/interface wireguard peers add interface=wg1 public-key=\"{المفتاح العام للجهاز}\" allowed-address={عنوان الجهاز مثل 10.10.10.2/32}"))),
+
+    new Group("🌉", "Bridge", "دمج المنافذ",
+        t("Bridge", "interface/bridge", "يجمع المنافذ والواي فاي في شبكة محلية واحدة."),
+        t("Ports", "interface/bridge/port", "المنافذ المنضمة إلى كل Bridge."),
+        t("VLANs", "interface/bridge/vlan", "جدول VLAN داخل الـ Bridge. الخطأ هنا قد يقطع اتصالك."),
+        t("Hosts", "interface/bridge/host", "عناوين MAC وعلى أي منفذ موجودة."),
+        t("Filters", "interface/bridge/filter", "جدار حماية على مستوى MAC."),
+        t("NAT", "interface/bridge/nat", "تحويل عناوين على مستوى MAC."),
+        t("MDB", "interface/bridge/mdb", "جدول البث المتعدد Multicast."),
+        t("Settings", "interface/bridge/settings", "إعدادات عامة للـ Bridge.")),
+
+    new Group("🔗", "PPP", "PPPoE و L2TP وغيرها",
+        t("Secrets", "ppp/secret", "حسابات المستخدمين لخدمات PPP.",
+            c("إضافة مستخدم", "/ppp secret add name=\"{اسم المستخدم}\" password=\"{كلمة المرور}\" service=any")),
+        t("Profiles", "ppp/profile", "قوالب السرعة والعناوين للمستخدمين."),
+        t("Active", "ppp/active", "المتصلون الآن."),
+        t("PPPoE Client", "interface/pppoe-client", "الاتصال بمزود الإنترنت باسم ورمز.",
+            c("إعداد PPPoE", "/interface pppoe-client add name=pppoe-out1 interface={منفذ WAN مثل ether1} user=\"{اسم الاشتراك}\" password=\"{رمز الاشتراك}\" add-default-route=yes use-peer-dns=yes disabled=no")),
+        t("L2TP Client", "interface/l2tp-client", "الاتصال بسيرفر L2TP."),
+        t("PPTP Client", "interface/pptp-client", "بروتوكول قديم وضعيف الأمان."),
+        t("SSTP Client", "interface/sstp-client", "VPN عبر HTTPS."),
+        t("OpenVPN Client", "interface/ovpn-client", "الاتصال بسيرفر OpenVPN."),
+        t("PPPoE Server", "interface/pppoe-server/server", "توزيع الإنترنت للمشتركين بحسابات."),
+        t("L2TP Server", "interface/l2tp-server/server", "استقبال اتصالات L2TP."),
+        t("AAA", "ppp/aaa", "المصادقة والمحاسبة لخدمات PPP.")),
+
+    new Group("🔀", "Switch", "شريحة السويتش",
+        t("Switch", "interface/ethernet/switch", "إعدادات شريحة السويتش الداخلية."),
+        t("Ports", "interface/ethernet/switch/port", "خصائص كل منفذ في السويتش."),
+        t("Hosts", "interface/ethernet/switch/host", "عناوين MAC المتعلمة."),
+        t("VLAN", "interface/ethernet/switch/vlan", "جدول VLAN في الشريحة."),
+        t("Rules", "interface/ethernet/switch/rule", "قواعد تصفية بسرعة العتاد.")),
+
+    new Group("🕸", "Mesh", "الشبكة المتشابكة",
+        t("Mesh", "interface/mesh", "واجهات Mesh لربط عدة نقاط."),
+        t("Ports", "interface/mesh/port", "المنافذ المشاركة في الـ Mesh.")),
+
+    new Group("🌐", "IP", "العناوين والحماية والخدمات",
+        t("Addresses", "ip/address", "عنوان الراوتر على كل شبكة.",
+            c("إضافة عنوان", "/ip address add address={العنوان مثل 192.168.50.1/24} interface={المنفذ}")),
+        t("ARP", "ip/arp", "ربط عنوان IP بعنوان MAC."),
+        t("Cloud", "ip/cloud", "DDNS المجاني من MikroTik للوصول من الخارج.",
+            c("تفعيل DDNS", "/ip cloud set ddns-enabled=yes")),
+        t("DHCP Client", "ip/dhcp-client", "كيف يأخذ الراوتر عنوانه من المزود."),
+        t("DHCP Server", "ip/dhcp-server", "يوزع العناوين تلقائياً على أجهزتك."),
+        t("DHCP Leases", "ip/dhcp-server/lease", "الأجهزة المتصلة. اضغط على جهاز لحجبه أو تثبيت عنوانه."),
+        t("DHCP Networks", "ip/dhcp-server/network", "البوابة و DNS التي تُعطى للأجهزة."),
+        t("DHCP Relay", "ip/dhcp-relay", "تمرير طلبات DHCP إلى سيرفر آخر."),
+        t("DNS", "ip/dns", "يحوّل أسماء المواقع إلى عناوين.",
+            c("DNS سريع", "/ip dns set servers=1.1.1.1,8.8.8.8 allow-remote-requests=yes"),
+            c("مسح ذاكرة DNS", "/ip dns cache flush")),
+        t("DNS Static", "ip/dns/static", "سجلات يدوية، ومنها حجب المواقع.",
+            c("حجب موقع", "/ip dns static add name=\"{الموقع مثل example.com}\" type=NXDOMAIN match-subdomain=yes")),
+        t("DNS Cache", "ip/dns/cache", "المواقع المطلوبة مؤخراً."),
+        t("Firewall Filter", "ip/firewall/filter", "input يحمي الراوتر و forward يتحكم بالأجهزة. الترتيب مهم.",
+            c("إسقاط الحزم التالفة", "/ip firewall filter add chain=input connection-state=invalid action=drop comment=app-invalid")),
+        t("NAT", "ip/firewall/nat", "masquerade يعطي الإنترنت للأجهزة و dstnat يفتح منفذاً من الخارج.",
+            c("فتح منفذ (Port Forward)", "/ip firewall nat add chain=dstnat protocol=tcp dst-port={المنفذ الخارجي} in-interface-list=WAN action=dst-nat to-addresses={IP الجهاز} to-ports={المنفذ الداخلي} comment=app-forward")),
+        t("Mangle", "ip/firewall/mangle", "تعليم الحزم لأجل التوجيه وتحديد السرعة."),
+        t("Raw", "ip/firewall/raw", "إسقاط الحزم قبل تتبع الاتصال، مفيد ضد الهجمات."),
+        t("Address Lists", "ip/firewall/address-list", "قوائم عناوين تستخدمها القواعد."),
+        t("Connections", "ip/firewall/connection", "الاتصالات المفتوحة الآن."),
+        t("Service Ports", "ip/firewall/service-port", "مساعدات بروتوكولات مثل FTP و SIP."),
+        t("Layer7", "ip/firewall/layer7-protocol", "مطابقة محتوى الحزم. تستهلك المعالج."),
+        t("Hotspot", "ip/hotspot", "صفحة تسجيل دخول للزوار."),
+        t("Hotspot Users", "ip/hotspot/user", "حسابات الزوار."),
+        t("Hotspot Active", "ip/hotspot/active", "الزوار المتصلون."),
+        t("IPsec Peers", "ip/ipsec/peer", "أطراف أنفاق IPsec."),
+        t("IPsec Identities", "ip/ipsec/identity", "طرق المصادقة لأطراف IPsec."),
+        t("IPsec Policies", "ip/ipsec/policy", "أي حركة تُشفّر."),
+        t("Kid Control", "ip/kid-control", "أوقات الإنترنت للأطفال."),
+        t("Kid Devices", "ip/kid-control/device", "أجهزة الأطفال واستهلاكها."),
+        t("Neighbors", "ip/neighbor", "أجهزة الشبكة المجاورة المكتشفة."),
+        t("Pool", "ip/pool", "نطاقات العناوين الموزعة."),
+        t("Routes", "ip/route", "طرق خروج البيانات."),
+        t("Services", "ip/service", "طرق الدخول لإدارة الراوتر.",
+            c("إطفاء الخدمات غير المشفرة telnet و ftp", "/ip service disable telnet,ftp"),
+            c("تجهيز HTTPS بشهادة ذاتية", "/certificate add name=app-ssl common-name=router days-valid=3650 key-usage=digital-signature,key-encipherment,tls-server; /certificate sign app-ssl; :delay 5s; /ip service set www-ssl certificate=app-ssl disabled=no")),
+        t("Settings", "ip/settings", "إعدادات IP العامة."),
+        t("SMB", "ip/smb", "مشاركة ملفات."),
+        t("SOCKS", "ip/socks", "بروكسي SOCKS. أبقه مطفأ إن لم تحتجه."),
+        t("Proxy", "ip/proxy", "بروكسي ويب. أبقه مطفأ إن لم تحتجه."),
+        t("SSH", "ip/ssh", "إعدادات SSH."),
+        t("Traffic Flow", "ip/traffic-flow", "إرسال إحصائيات الحركة لسيرفر مراقبة."),
+        t("UPnP", "ip/upnp", "يسمح للأجهزة بفتح منافذ تلقائياً. خطر أمني.",
+            c("إطفاء UPnP", "/ip upnp set enabled=no"))),
+
+    new Group("6️⃣", "IPv6", "الجيل الجديد من العناوين",
+        t("Addresses", "ipv6/address", "عناوين IPv6."),
+        t("Routes", "ipv6/route", "طرق IPv6."),
+        t("Neighbors", "ipv6/neighbor", "الأجهزة المجاورة."),
+        t("ND", "ipv6/nd", "الإعلان للأجهزة كي تأخذ عناوين."),
+        t("Pool", "ipv6/pool", "نطاقات IPv6."),
+        t("DHCP Client", "ipv6/dhcp-client", "طلب البادئة من المزود."),
+        t("DHCP Server", "ipv6/dhcp-server", "توزيع عناوين IPv6."),
+        t("Firewall Filter", "ipv6/firewall/filter", "حماية IPv6. مهمة جداً إن كان مفعلاً."),
+        t("Firewall NAT", "ipv6/firewall/nat", "NAT لـ IPv6."),
+        t("Mangle", "ipv6/firewall/mangle", "تعليم حزم IPv6."),
+        t("Address Lists", "ipv6/firewall/address-list", "قوائم عناوين IPv6."),
+        t("Settings", "ipv6/settings", "تشغيل وإعدادات IPv6.")),
+
+    new Group("🏷", "MPLS", "لشبكات المزودين",
+        t("Interfaces", "mpls/interface", "المنافذ التي تعمل بـ MPLS."),
+        t("LDP", "mpls/ldp", "توزيع الملصقات."),
+        t("Forwarding Table", "mpls/forwarding-table", "جدول التمرير بالملصقات."),
+        t("Settings", "mpls/settings", "إعدادات MPLS.")),
+
+    new Group("🧭", "Routing", "التوجيه المتقدم",
+        t("Tables", "routing/table", "جداول توجيه متعددة."),
+        t("Routes", "routing/route", "كل الطرق من كل البروتوكولات."),
+        t("Rules", "routing/rule", "اختيار الجدول حسب المصدر أو الوجهة."),
+        t("OSPF Instances", "routing/ospf/instance", "بروتوكول توجيه داخلي."),
+        t("OSPF Areas", "routing/ospf/area", "مناطق OSPF."),
+        t("OSPF Templates", "routing/ospf/interface-template", "المنافذ المشاركة في OSPF."),
+        t("OSPF Neighbors", "routing/ospf/neighbor", "راوترات OSPF المجاورة."),
+        t("BGP Connections", "routing/bgp/connection", "توجيه بين المزودين."),
+        t("BGP Sessions", "routing/bgp/session", "حالة جلسات BGP."),
+        t("RIP", "routing/rip/instance", "بروتوكول توجيه قديم."),
+        t("Filters", "routing/filter/rule", "تصفية الطرق المستلمة والمرسلة."),
+        t("BFD", "routing/bfd/configuration", "اكتشاف سريع لانقطاع الجار."),
+        t("Router ID", "routing/id", "هوية الراوتر في بروتوكولات التوجيه.")),
+
+    new Group("⚙️", "System", "النظام والصيانة",
+        t("Resources", "system/resource", "المعالج والذاكرة والإصدار ومدة التشغيل.",
+            c("إعادة تشغيل", "/system reboot")),
+        t("Identity", "system/identity", "اسم الراوتر.", c("تغيير الاسم", "/system identity set name=\"{الاسم الجديد}\"")),
+        t("Clock", "system/clock", "الوقت والمنطقة الزمنية.", c("توقيت بغداد", "/system clock set time-zone-name=Asia/Baghdad")),
+        t("NTP Client", "system/ntp/client", "مزامنة الوقت من الإنترنت.", c("تفعيل المزامنة", "/system ntp client set enabled=yes servers=pool.ntp.org")),
+        t("Packages", "system/package", "الحزم المثبتة."),
+        t("Update", "system/package/update", "تحديث RouterOS.",
+            r("البحث عن تحديث", "/system package update check-for-updates once"),
+            c("تنزيل التحديث وتثبيته (يعيد التشغيل)", "/system package update install")),
+        t("RouterBOARD", "system/routerboard", "الطراز والـ firmware.", c("ترقية firmware (ثم أعد التشغيل)", "/system routerboard upgrade")),
+        t("Health", "system/health", "الحرارة والفولتية إن كان الجهاز يدعمها."),
+        t("Users", "user", "حسابات إدارة الراوتر.",
+            c("إضافة مستخدم للقراءة فقط", "/user add name=\"{الاسم}\" password=\"{كلمة مرور قوية}\" group=read")),
+        t("Groups", "user/group", "صلاحيات المستخدمين."),
+        t("Active Users", "user/active", "من داخل إلى الراوتر الآن."),
+        t("Certificates", "certificate", "الشهادات المستخدمة في HTTPS و VPN."),
+        t("Scheduler", "system/scheduler", "تنفيذ مهام بأوقات محددة.",
+            c("نسخة احتياطية يومية", "/system scheduler add name=daily-backup interval=1d start-time=03:00:00 on-event=\"/system backup save name=daily\"")),
+        t("Scripts", "system/script", "سكربتات محفوظة."),
+        t("Logging", "system/logging", "ماذا يُسجل وأين."),
+        t("Log Actions", "system/logging/action", "وجهات السجل: ذاكرة أو قرص أو سيرفر."),
+        t("Note", "system/note", "رسالة تظهر عند الدخول."),
+        t("LEDs", "system/leds", "وظيفة أضوية الجهاز."),
+        t("Watchdog", "system/watchdog", "إعادة تشغيل تلقائية عند التعليق."),
+        t("Device Mode", "system/device-mode", "الميزات المقفلة لحماية الجهاز."),
+        t("License", "system/license", "رخصة RouterOS."),
+        t("History", "system/history", "آخر التغييرات على الإعدادات.")),
+
+    new Group("🐢", "Queues", "تحديد السرعة",
+        t("Simple", "queue/simple", "تحديد سرعة لكل جهاز. قد لا يعمل مع FastTrack.",
+            c("تحديد سرعة جهاز", "/queue simple add name=\"limit-{IP الجهاز}\" target={IP الجهاز}/32 max-limit={الرفع مثل 5M}/{التنزيل مثل 20M}")),
+        t("Tree", "queue/tree", "تقسيم متقدم للسرعة مع Mangle."),
+        t("Types", "queue/type", "خوارزميات الطوابير."),
+        t("Interface", "queue/interface", "نوع الطابور لكل منفذ.")),
+
+    new Group("🔑", "Dot1X", "مصادقة المنافذ",
+        t("Client", "interface/dot1x/client", "الراوتر يثبت هويته للشبكة."),
+        t("Server", "interface/dot1x/server", "لا يعمل المنفذ إلا بعد المصادقة. انتبه لا تقفل منفذك."),
+        t("Active", "interface/dot1x/server/active", "الجلسات المصادق عليها.")),
+
+    new Group("💾", "Files & Log", "الملفات والسجل",
+        t("Files", "file", "ملفات الراوتر ومنها النسخ الاحتياطية. انسخ المهم خارج الراوتر.",
+            c("نسخة احتياطية", "/system backup save name={اسم النسخة}"),
+            c("تصدير الإعدادات كنص", "/export file={اسم الملف}")),
+        t("Log", "log", "أحداث الراوتر. تكرار login failure يعني محاولة دخول.")),
+
+    new Group("🪪", "RADIUS", "مصادقة مركزية",
+        t("Servers", "radius", "سيرفرات RADIUS لمصادقة Hotspot و PPP والواي فاي.")),
+
+    new Group("🧰", "Tools", "أدوات الفحص",
+        t("فحص الشبكة", "", "أوامر فحص لا تغيّر شيئاً.",
+            r("Ping", "/ping {العنوان مثل 8.8.8.8} count=4"),
+            r("Traceroute", "/tool traceroute {العنوان مثل 8.8.8.8} count=1"),
+            r("Torch: من يستهلك الآن", "/tool torch interface={المنفذ مثل bridge} src-address=0.0.0.0/0 duration=5s"),
+            r("IP Scan", "/tool ip-scan interface={المنفذ مثل bridge} duration=10s"),
+            r("ترجمة اسم موقع", ":put [:resolve {الموقع مثل google.com}]"),
+            c("إيقاظ جهاز (Wake-on-LAN)", "/tool wol mac={MAC الجهاز} interface={المنفذ مثل bridge}")),
+        t("Netwatch", "tool/netwatch", "مراقبة جهاز وتنفيذ أمر عند انقطاعه."),
+        t("Email", "tool/e-mail", "إرسال تنبيهات بالبريد."),
+        t("MAC Server", "tool/mac-server", "الدخول عبر MAC. اقصره على LAN."),
+        t("Bandwidth Server", "tool/bandwidth-server", "فحص السرعة. أطفئه إن لم تستعمله.", c("إطفاؤه", "/tool bandwidth-server set enabled=no")),
+        t("Graphing", "tool/graphing/interface", "رسوم استهلاك المنافذ."),
+        t("RoMON", "tool/romon", "إدارة أجهزة MikroTik عبر الطبقة الثانية."),
+        t("SMS", "tool/sms", "رسائل عبر مودم الشريحة.")),
+
+    new Group("📦", "Advanced", "الأقسام والتطبيقات والحاويات",
+        t("Partitions", "partitions", "تقسيم التخزين لنسخة نظام احتياطية."),
+        t("App", "app", "تطبيقات جاهزة (حسب الجهاز والإصدار)."),
+        t("Containers", "container", "تشغيل حاويات داخل الراوتر."),
+        t("Container Config", "container/config", "إعدادات الحاويات."),
+        t("Container Envs", "container/envs", "متغيرات البيئة."),
+        t("Container Mounts", "container/mounts", "ربط المجلدات."),
+        t("Make Supout.rif", "", "ملف تشخيص لدعم MikroTik. يحتوي معلومات عن شبكتك.",
+            c("إنشاء الملف", "/system sup-output name=supout.rif")))
+    };
 }
