@@ -517,6 +517,25 @@ public class MainActivity extends Activity {
         }).show();
     }
 
+    /** الخصائص ذات القيم المعروفة تُختار من قائمة بدل الكتابة. */
+    void choices(EditText e, String key) {
+        String v = e.getText().toString();
+        String[] values, names;
+        if (v.equals("true") || v.equals("false")) {
+            values = new String[]{"true", "false"};
+            names = new String[]{"نعم", "لا"};
+        } else if (key.equals("protocol")) {
+            values = new String[]{"tcp", "udp", "icmp"};
+            names = new String[]{"TCP", "UDP", "ICMP (ping)"};
+        } else if (key.equals("chain") && (v.equals("input") || v.equals("forward") || v.equals("output"))) {
+            values = new String[]{"input", "forward", "output"};
+            names = new String[]{"الداخل للراوتر", "المار عبر الراوتر", "الخارج من الراوتر"};
+        } else return;
+        e.setFocusable(false);
+        e.setOnClickListener(x -> new AlertDialog.Builder(this).setTitle(label(key))
+            .setItems(names, (d, w) -> e.setText(values[w])).show());
+    }
+
     /** تعديل عنصر موجود أو إضافة جديد (o == null). يُرسل فقط ما تغيّر. */
     void editor(ToolsHelper.Tool t, JSONObject o, boolean single) {
         LinearLayout form = new LinearLayout(this);
@@ -534,6 +553,7 @@ public class MainActivity extends Activity {
             EditText e = new EditText(this);
             e.setText(o.optString(k));
             if (secret(k)) e.setInputType(129);
+            choices(e, k);
             form.addView(e);
             keys.add(k);
             fields.add(e);

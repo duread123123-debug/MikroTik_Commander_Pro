@@ -78,6 +78,12 @@ final class Nas {
             });
         }
 
+        a.button(Watch.enabled(a) ? "🔔 تنبيه توقف NAS: مفعّل" : "🔕 تنبيه توقف NAS: مطفأ", a.color(4), () -> {
+            keep.run();
+            if (!validIp(text(ip))) return;
+            Watch.toggle(a);
+            a.refresh();
+        });
         a.text("الوصول", 18, a.color(3));
         a.button("📡 فحص خدمات NAS", a.color(2), () -> { keep.run(); scan(text(ip)); });
         a.button("🖥 فتح ADM (HTTPS)", a.color(4), () -> { keep.run(); browse("https://", text(ip), ":8443/portal/"); });
