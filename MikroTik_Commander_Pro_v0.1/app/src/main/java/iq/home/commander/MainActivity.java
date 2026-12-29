@@ -45,6 +45,8 @@ public class MainActivity extends Activity {
 
     final Api api = new Api();
     final List<Runnable> stack = new ArrayList<>();
+    final Nas nas = new Nas(this);
+    final Extras extras = new Extras(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -174,6 +176,33 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    interface Job { String run() throws Exception; }
+    interface Fail { void on(String error); }
+
+    void task(Job job, Done done) { task(job, done, error -> message("تعذر التنفيذ", error)); }
+
+    /** ينفذ خارج خيط الواجهة، ويهمل النتيجة إذا غادر المستخدم الشاشة. */
+    void task(Job job, Done done, Fail fail) {
+        int g = gen;
+        new Thread(() -> {
+            try {
+                String r = job.run();
+                runOnUiThread(() -> {
+                    if (g != gen) return;
+                    try { done.run(r); } catch (Exception e) { message("خطأ", String.valueOf(e.getMessage())); }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> { if (g == gen && !isFinishing()) fail.on(String.valueOf(e.getMessage())); });
+            }
+        }).start();
+    }
+
+    String blockScript(String mac) {
+        String tag = "app-block-" + mac;
+        String add = "/ip firewall filter add chain=forward src-mac-address=" + mac + " action=drop comment=\"" + tag + "\"";
+        return "/ip firewall filter remove [find where comment=\"" + tag + "\"]; :local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={" + add + " place-before=($r->0)} else={" + add + "}";
+    }
+
     void failed(String method, String path, String json, Done done, String error) {
         if (isFinishing()) return;
         if (api.https && api.seen != null) {
@@ -251,6 +280,8 @@ public class MainActivity extends Activity {
                 open(this::home);
             });
         });
+        button("🗄 أدوات NAS بدون الراوتر", color(4), () -> open(nas::screen));
+        button("🎓 دليل ودروس", color(4), () -> open(extras::lessons));
         button("🎨 الثيم: " + THEME_NAMES[theme], color(4), this::themes);
     }
 
@@ -277,13 +308,37 @@ public class MainActivity extends Activity {
             status.setText(o.optString("board-name") + "  •  RouterOS " + o.optString("version")
                 + "\nالمعالج " + bar(cpu) + "\nالذاكرة " + bar(mem) + "\nمدة التشغيل: " + o.optString("uptime"));
         });
-        button("🔎 بحث في كل الأدوات", color(2), () -> open(this::search));
-        button("⌨️ الطرفية", color(2), () -> open(this::terminal));
+        tiles("📱 الأجهزة", () -> open(extras::devices), "📊 مراقبة حية", () -> open(extras::traffic));
+        tiles("👷 فحص الشبكة", () -> open(extras::audit), "🗄 NAS", () -> open(nas::screen));
+        tiles("🔎 بحث", () -> open(this::search), "⌨️ الطرفية", () -> open(this::terminal));
+        tiles("⭐ المفضلة", () -> open(extras::favorites), "🎓 دليل", () -> open(extras::lessons));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));
         button("🎨 الثيم: " + THEME_NAMES[theme], color(4), this::themes);
         button("خروج", DANGER, () -> { api.pass = ""; stack.clear(); open(this::login); });
+    }
+
+    /** زرّان متجاوران. */
+    void tiles(String a, Runnable ra, String b, Runnable rb) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout root = body;
+        root.addView(row);
+        for (int i = 0; i < 2; i++) {
+            Runnable run = i == 0 ? ra : rb;
+            Button btn = new Button(this);
+            btn.setText(i == 0 ? a : b);
+            btn.setAllCaps(false);
+            btn.setTextColor(color(3));
+            btn.setTextSize(16);
+            btn.setBackground(shape(color(1)));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(72), 1);
+            p.setMargins(dp(4), dp(4), dp(4), dp(4));
+            btn.setLayoutParams(p);
+            btn.setOnClickListener(v -> run.run());
+            row.addView(btn);
+        }
     }
 
     String bar(int percent) {
@@ -330,6 +385,7 @@ public class MainActivity extends Activity {
 
     void tool(ToolsHelper.Tool t) {
         screen(t.name, t.desc);
+        button(extras.isFavorite(t) ? "★ إزالة من المفضلة" : "☆ إضافة للمفضلة", color(4), () -> extras.toggle(t));
         if (t.cmds.length > 0) {
             text("أوامر جاهزة", 18, color(3));
             for (ToolsHelper.Cmd c : t.cmds)
@@ -423,8 +479,7 @@ public class MainActivity extends Activity {
             else if (n.startsWith("✅") || n.startsWith("⏸"))
                 change(n, "PATCH", item, "{\"disabled\":\"" + n.startsWith("⏸") + "\"}", ok);
             else if (n.startsWith("⛔")) {
-                String add = "/ip firewall filter add chain=forward src-mac-address=" + mac + " action=drop comment=\"" + tag + "\"";
-                execute(unblock + "; :local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={" + add + " place-before=($r->0)} else={" + add + "}", false);
+                execute(blockScript(mac), false);
             } else if (n.startsWith("🔓")) execute(unblock, false);
             else if (n.startsWith("📌")) change(n, "POST", path + "/make-static", "{\".id\":\"" + id + "\"}", ok);
             else change("حذف هذا العنصر:\n" + describe(o, 4), "DELETE", item, null, ok);
