@@ -1,0 +1,80 @@
+package iq.home.commander;
+
+import android.widget.EditText;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/** مشخص أعطال الإنترنت وأوامر المستخدم المحفوظة. */
+final class Assistant {
+    private final MainActivity a;
+    Assistant(MainActivity a) { this.a = a; }
+
+    void diagnose() {
+        a.screen("🩺 ليش الإنترنت ما يشتغل؟", "فحص فقط، لا يغير شيئاً");
+        String script = ":put (\"route=\" . [:len [/ip route find where dst-address=0.0.0.0/0 and active]]);"
+            + ":put (\"ping=\" . [/ping 1.1.1.1 count=3]);"
+            + ":do {:resolve google.com; :put \"dns=1\"} on-error={:put \"dns=0\"};"
+            + ":put (\"cpu=\" . [/system resource get cpu-load])";
+        a.card("جارٍ الفحص...", a.color(4), null);
+        try {
+            a.request("POST", "execute", new JSONObject().put("script", script).put("as-string", "true").toString(), r -> {
+                String out = new JSONObject(r).optString("ret");
+                int route = value(out, "route"), ping = value(out, "ping"), dns = value(out, "dns"), cpu = value(out, "cpu");
+                if (route < 0 || ping < 0 || dns < 0) { a.card("تعذرت قراءة النتيجة:\n" + out, MainActivity.WARN, null); return; }
+                step(route > 0, "يوجد طريق للإنترنت", "لا يوجد طريق للإنترنت. افحص كيبل المزود واتصال PPPoE أو DHCP.");
+                step(ping > 0, "الإنترنت يرد (" + ping + " من 3)", "لا يوجد رد من الإنترنت. قد يكون العطل من المزود أو الاشتراك.");
+                step(dns == 1, "أسماء المواقع تعمل", "DNS لا يعمل، المواقع لن تفتح.");
+                step(cpu < 80, "المعالج طبيعي " + cpu + "%", "المعالج مرتفع " + cpu + "%، قد يسبب بطئاً.");
+                if (route == 0 || ping == 0) a.button("تجديد عنوان المزود (DHCP)", a.color(2), () -> a.execute("/ip dhcp-client renew [find]", false));
+                if (dns == 0) a.button("ضبط DNS على 1.1.1.1", a.color(2), () -> a.execute("/ip dns set servers=1.1.1.1,8.8.8.8", false));
+                a.button("🔄 إعادة الفحص", a.color(4), a::refresh);
+            });
+        } catch (JSONException e) { a.message("خطأ", e.getMessage()); }
+    }
+
+    private static int value(String out, String key) {
+        for (String line : out.split("\n"))
+            if (line.trim().startsWith(key + "=")) {
+                try { return Integer.parseInt(line.trim().substring(key.length() + 1)); } catch (NumberFormatException e) { return -1; }
+            }
+        return -1;
+    }
+
+    private void step(boolean ok, String good, String bad) {
+        a.card(ok ? "✅ " + good : "❌ " + bad, ok ? MainActivity.OK : MainActivity.DANGER, null);
+    }
+
+    private JSONArray saved() {
+        try { return new JSONArray(a.prefs.getString("mine", "[]")); } catch (JSONException e) { return new JSONArray(); }
+    }
+
+    void mine() {
+        a.screen("💾 أوامري المحفوظة", "احفظ الأوامر التي تستعملها كثيراً");
+        EditText name = a.field("اسم الأمر بالعربي", ""), cmd = a.field("/ip address print", "");
+        cmd.setTextDirection(android.view.View.TEXT_DIRECTION_LTR);
+        a.button("حفظ", a.color(2), () -> {
+            String n = name.getText().toString().trim(), c = cmd.getText().toString().trim();
+            if (n.isEmpty() || c.isEmpty()) return;
+            if (c.matches("(?is).*(password|passphrase|secret|key)=.*")) { a.message("تنبيه", "لا تحفظ أمراً فيه كلمة مرور أو مفتاح"); return; }
+            try {
+                a.prefs.edit().putString("mine", saved().put(new JSONObject().put("n", n).put("c", c)).toString()).apply();
+                a.refresh();
+            } catch (JSONException e) { a.message("خطأ", e.getMessage()); }
+        });
+        JSONArray list = saved();
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.optJSONObject(i);
+            if (o == null) continue;
+            int index = i;
+            String n = o.optString("n"), c = o.optString("c");
+            a.card("▶️ " + n + "\n" + c, a.color(3), () -> a.execute(c, c.matches("/[a-z0-9/ \\-]+ print( detail)?")));
+            a.button("🗑 حذف " + n, a.color(4), () -> {
+                JSONArray left = saved();
+                left.remove(index);
+                a.prefs.edit().putString("mine", left.toString()).apply();
+                a.refresh();
+            });
+        }
+    }
+}

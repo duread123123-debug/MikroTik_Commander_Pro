@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
     final Vpn vpn = new Vpn(this);
     final NasFiles files = new NasFiles(this);
     final Explorer explorer = new Explorer(this);
+    final Assistant assistant = new Assistant(this);
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -346,6 +347,7 @@ public class MainActivity extends Activity {
         tiles("📈 الاستهلاك", () -> open(insights::usage), "💾 حفظ الإعدادات", insights::backup);
         button("🛡 الوصول من خارج البيت (WireGuard)", color(2), () -> open(vpn::screen));
         button("🗂 كل قوائم الراوتر (من الجهاز)", color(2), () -> open(() -> explorer.menu("")));
+        tiles("🩺 تشخيص الإنترنت", () -> open(assistant::diagnose), "💾 أوامري", () -> open(assistant::mine));
         button("📚 مكتبة الأوامر الجاهزة", color(2), () -> open(explorer::library));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
