@@ -49,6 +49,14 @@ final class Assistant {
         try { return new JSONArray(a.prefs.getString("mine", "[]")); } catch (JSONException e) { return new JSONArray(); }
     }
 
+    void save(String n, String c) {
+        if (c.matches("(?is).*(password|passphrase|secret|key)=.*") || c.contains("{")) { a.message("تنبيه", "لا يحفظ أمر فيه خانات فارغة أو كلمة مرور"); return; }
+        try {
+            a.prefs.edit().putString("mine", saved().put(new JSONObject().put("n", n).put("c", c)).toString()).apply();
+            a.message("أوامري", "تم الحفظ ✅");
+        } catch (JSONException e) { a.message("خطأ", e.getMessage()); }
+    }
+
     void mine() {
         a.screen("💾 أوامري المحفوظة", "احفظ الأوامر التي تستعملها كثيراً");
         EditText name = a.field("اسم الأمر بالعربي", ""), cmd = a.field("/ip address print", "");

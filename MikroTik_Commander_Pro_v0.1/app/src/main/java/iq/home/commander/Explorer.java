@@ -116,6 +116,15 @@ final class Explorer {
         MainActivity.Typed fill = key -> {
             list.removeAllViews();
             a.body = list;
+            for (String e : Pack.ALL) {
+                if (e.startsWith("#")) { if (key.isEmpty()) a.text(e.substring(1), 20, a.color(2)); continue; }
+                String[] p = e.split("\\|");
+                String script = p[2].replace('\'', '"');
+                if (!e.toLowerCase().contains(key)) continue;
+                boolean read = p[0].equals("?");
+                a.card((read ? "🔍 " : "⚡ ") + p[1] + "\n" + p[3] + "\n" + script, a.color(3), () -> a.open(() -> a.command(new ToolsHelper.Cmd(p[1], script, read))));
+            }
+            if (key.isEmpty()) a.text("📂 أوامر الأقسام", 20, a.color(2));
             for (String e : EXAMPLES) {
                 String[] p = e.split("\\|");
                 if (e.toLowerCase().contains(key)) entry(p[1], p[2].replace('\'', '"'), p[3]);
@@ -139,6 +148,7 @@ final class Explorer {
 
     /** شرح عربي لأي أمر: من الأمثلة، وإلا من أجزاء الأمر. */
     static String explain(String script) {
+        for (String e : Pack.ALL) { String[] p = e.split("\\|"); if (p.length > 3 && p[2].replace('\'', '"').equals(script)) return p[3]; }
         for (String e : EXAMPLES) { String[] p = e.split("\\|"); if (p[2].replace('\'', '"').equals(script)) return p[3]; }
         StringBuilder out = new StringBuilder();
         for (String part : script.split(";")) {

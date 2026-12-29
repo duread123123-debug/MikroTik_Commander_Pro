@@ -618,6 +618,7 @@ public class MainActivity extends Activity {
         text("الكود", 16, color(4));
         card(c.script, color(3), null).setTextDirection(View.TEXT_DIRECTION_LTR);
         button("📋 نسخ القالب", color(4), () -> copy(c.script));
+        button("💾 حفظ في أوامري", color(4), () -> assistant.save(c.title, c.script));
         button(c.readOnly ? "🔍 تنفيذ" : "⚡ تنفيذ", color(2), () -> {
             String script = c.script;
             for (int i = 0; i < names.size(); i++) {
