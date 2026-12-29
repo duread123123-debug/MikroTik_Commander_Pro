@@ -201,57 +201,80 @@ final class Explorer {
         } catch (Exception e) { a.message("خطأ", String.valueOf(e.getMessage())); }
     }
 
+    private static final String FIRST = " ip interface system ipv6 queue tool ppp user log file routing ";
+
+    /** شاشة القائمة: الإعدادات، ثم الأقسام الفرعية، ثم أزرار الأوامر. */
     void menu(String path) {
-        a.screen(path.isEmpty() ? "🗂 كل قوائم الراوتر" : "/" + path, path.isEmpty() ? "📁 قائمة، ⚡ أمر" : about(path));
-        String base = path.isEmpty() ? "" : "/" + path.replace('/', ' ') + " ";
-        a.text("✍️ اكتب أي أمر", 16, a.color(4));
-        EditText own = a.field("/ip address print", base);
+        a.screen(path.isEmpty() ? "🗂 كل قوائم الراوتر" : "/" + path, path.isEmpty() ? "الأقسام المهمة أولاً" : about(path));
+        inspect(path, r -> {
+            JSONArray list = new JSONArray(r);
+            java.util.List<String> dirs = new java.util.ArrayList<>(), cmds = new java.util.ArrayList<>();
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                if (!o.optString("type").equals("child")) continue;
+                String name = o.optString("name"), type = o.optString("node-type");
+                if (type.equals("cmd")) cmds.add(name);
+                else if (!type.equals("arg")) dirs.add(name);
+            }
+            java.util.Collections.sort(dirs, (x, y) -> rank(path, x) != rank(path, y) ? rank(path, x) - rank(path, y) : x.compareTo(y));
+            if (!path.isEmpty()) {
+                if (cmds.contains("print"))
+                    a.button("📋 عرض وتعديل الإعدادات", a.color(2), () -> a.open(() -> a.tool(new ToolsHelper.Tool(path, path, about(path), new ToolsHelper.Cmd[0]))));
+                a.tiles("⭐ أوامر جاهزة", () -> a.open(() -> ready(path, cmds)), "⚡ أوامر القائمة", () -> a.open(() -> all(path, cmds)));
+                a.button("✍️ اكتب أمر بنفسك", a.color(4), () -> a.open(() -> write(path)));
+            }
+            if (!dirs.isEmpty()) a.text("📁 الأقسام (" + dirs.size() + ")", 18, a.color(3));
+            for (int i = 0; i < dirs.size(); i += 2) {
+                String x = dirs.get(i), px = path.isEmpty() ? x : path + "/" + x;
+                if (i + 1 == dirs.size()) { a.card("📁 " + x + "\n" + about(px), a.color(3), () -> a.open(() -> menu(px))); break; }
+                String y = dirs.get(i + 1), py = path.isEmpty() ? y : path + "/" + y;
+                a.tiles(x + "\n" + info(x), () -> a.open(() -> menu(px)), y + "\n" + info(y), () -> a.open(() -> menu(py)));
+            }
+        });
+    }
+
+    private static int rank(String path, String name) {
+        int i = path.isEmpty() ? FIRST.indexOf(" " + name + " ") : -1;
+        return i < 0 ? 1000 : i;
+    }
+
+    private void write(String path) {
+        String base = "/" + path.replace('/', ' ') + " ";
+        a.screen("✍️ /" + path, "أكمل الأمر ثم اضغط تنفيذ");
+        EditText own = a.field("", base);
+        own.setSingleLine(false);
         own.setTextDirection(android.view.View.TEXT_DIRECTION_LTR);
         a.button("تنفيذ", a.color(2), () -> {
             String x = own.getText().toString().trim();
             if (!x.isEmpty()) a.execute(x, x.matches("/[a-z0-9/ \\-]+ print( detail)?"));
         });
+    }
+
+    private void ready(String path, java.util.List<String> cmds) {
+        a.screen("⭐ أوامر جاهزة", "/" + path);
+        String base = "/" + path.replace('/', ' ') + " ";
         examples(path);
         ToolsHelper.Tool k = known(path);
         if (k != null) for (ToolsHelper.Cmd c : k.cmds) entry(c.title, c.script, k.desc);
-        inspect(path, r -> {
-            JSONArray list = new JSONArray(r);
-            StringBuilder cmds = new StringBuilder(" ");
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.getJSONObject(i);
-                if (o.optString("node-type").equals("cmd")) cmds.append(o.optString("name")).append(' ');
-            }
-            if (!path.isEmpty()) {
-                String[][] auto = {{"print", "عرض مختصر", "print"}, {"print", "عرض كل التفاصيل", "print detail"}, {"print", "عدد العناصر", "print count-only"},
-                    {"disable", "تعطيل عنصر", "disable {رقم أو اسم العنصر}"}, {"enable", "تفعيل عنصر", "enable {رقم أو اسم العنصر}"}, {"remove", "حذف عنصر", "remove {رقم أو اسم العنصر}"}};
-                if (cmds.toString().contains(" add ")) a.card("➕ إضافة عنصر جديد\n" + look(VERBS, "add"), a.color(2), () -> a.open(() -> command(path, "add")));
-                if (cmds.toString().contains(" set ")) a.card("✏️ تغيير الإعدادات\n" + look(VERBS, "set"), a.color(2), () -> a.open(() -> command(path, "set")));
-                if (cmds.toString().contains(" export ")) entry("نسخ إعدادات هذا القسم كنص", base + "export", look(VERBS, "export"));
-                boolean title = false;
-                for (String[] q : auto) {
-                    if (!cmds.toString().contains(" " + q[0] + " ")) continue;
-                    if (!title) { a.text("🧩 أوامر أساسية لهذه القائمة", 18, a.color(3)); title = true; }
-                    String script = base + q[2];
-                    boolean read = q[0].equals("print");
-                    a.card((read ? "🔍 " : "⚡ ") + q[1] + "\n" + look(VERBS, q[0]) + "\n" + script, a.color(3), () -> a.open(() -> a.command(new ToolsHelper.Cmd(q[1], script, read))));
-                }
-            }
-            a.text("كل ما في هذه القائمة", 18, a.color(3));
-            for (int i = 0; i < list.length(); i++) {
-                JSONObject o = list.getJSONObject(i);
-                if (!o.optString("type").equals("child")) continue;
-                String name = o.optString("name"), type = o.optString("node-type"), sub = path.isEmpty() ? name : path + "/" + name;
-                if (type.equals("cmd")) {
-                    if (path.isEmpty() && !name.equals("ping") && !name.equals("export") && !name.equals("password")) continue;
-                    if (name.equals("print") && !path.isEmpty())
-                        a.button("📋 عرض وتعديل الإعدادات", a.color(2), () -> a.open(() -> a.tool(new ToolsHelper.Tool(path, path, info(last(path)), new ToolsHelper.Cmd[0]))));
-                    String d = look(VERBS, name).isEmpty() ? info(name) : look(VERBS, name);
-                    a.card("⚡ " + name + (d.isEmpty() ? "" : "\n" + d), a.color(2), () -> a.open(() -> command(path, name)));
-                } else if (!type.equals("arg")) {
-                    a.card("📁 " + name + (about(sub).isEmpty() ? "" : "\n" + about(sub)), a.color(3), () -> a.open(() -> menu(sub)));
-                }
-            }
-        });
+        a.text("🔍 عرض", 18, a.color(3));
+        if (cmds.contains("print")) {
+            entry("عرض مختصر", base + "print", look(VERBS, "print"));
+            entry("كل التفاصيل", base + "print detail", "يعرض كل خاصية لكل عنصر.");
+            entry("عدد العناصر", base + "print count-only", "رقم فقط بدون تفاصيل.");
+        }
+        if (cmds.contains("export")) entry("نسخ إعدادات القسم كنص", base + "export", look(VERBS, "export"));
+        String[][] change = {{"disable", "تعطيل عنصر"}, {"enable", "تفعيل عنصر"}, {"remove", "حذف عنصر"}};
+        a.text("⚡ تغيير", 18, a.color(3));
+        for (String[] q : change)
+            if (cmds.contains(q[0])) entry(q[1], base + q[0] + " {رقم أو اسم العنصر}", look(VERBS, q[0]));
+    }
+
+    private void all(String path, java.util.List<String> cmds) {
+        a.screen("⚡ أوامر القائمة", "/" + path + "  •  اضغط لاختيار الخيارات");
+        for (String name : cmds) {
+            String d = look(VERBS, name).isEmpty() ? info(name) : look(VERBS, name);
+            a.card("⚡ " + name + (d.isEmpty() ? "" : "\n" + d), a.color(2), () -> a.open(() -> command(path, name)));
+        }
     }
 
     private void command(String path, String name) {
@@ -269,10 +292,18 @@ final class Explorer {
         a.text("الخيارات المتاحة (اضغط للإضافة)", 18, a.color(3));
         inspect(path.isEmpty() ? name : path + "/" + name, r -> {
             JSONArray list = new JSONArray(r);
+            java.util.List<String> known = new java.util.ArrayList<>(), other = new java.util.ArrayList<>();
             for (int i = 0; i < list.length(); i++) {
                 JSONObject o = list.getJSONObject(i);
                 if (!o.optString("node-type").equals("arg")) continue;
-                String k = o.optString("name"), m = look(ARGS, k);
+                String k = o.optString("name");
+                (look(ARGS, k).isEmpty() ? other : known).add(k);
+            }
+            int split = known.size();
+            known.addAll(other);
+            for (int i = 0; i < known.size(); i++) {
+                if (i == split) a.text("خيارات متقدمة", 16, a.color(4));
+                String k = known.get(i), m = look(ARGS, k);
                 boolean flag = k.equals("detail") || k.equals("where");
                 a.card("➕ " + k + (m.isEmpty() ? "" : "\n" + m), a.color(3), () -> {
                     cmd.append(" " + k + (flag ? "" : "="));

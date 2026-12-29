@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0}};
     static final int DANGER = 0xffef4444, WARN = 0xfff59e0b, OK = 0xff22c55e;
 
-    static final String[][] LABELS = {{"name", "الاسم"}, {"host-name", "اسم الجهاز"}, {"address", "العنوان"}, {"mac-address", "MAC"}, {"status", "الحالة"}, {"type", "النوع"}, {"running", "متصل"}, {"disabled", "معطّل"}, {"dynamic", "تلقائي"}, {"chain", "السلسلة"}, {"action", "الإجراء"}, {"protocol", "البروتوكول"}, {"dst-port", "منفذ الوجهة"}, {"src-address", "المصدر"}, {"dst-address", "الوجهة"}, {"gateway", "البوابة"}, {"interface", "الواجهة"}, {"servers", "الخوادم"}, {"cpu-load", "المعالج %"}, {"free-memory", "الذاكرة الفارغة"}, {"total-memory", "كل الذاكرة"}, {"uptime", "مدة التشغيل"}, {"version", "الإصدار"}, {"board-name", "الطراز"}, {"comment", "ملاحظة"}, {"time", "الوقت"}, {"message", "الحدث"}, {"size", "الحجم"}, {"ssid", "اسم الشبكة"}, {"port", "المنفذ"}, {"password", "كلمة المرور"}, {"dst-port", "منفذ الوجهة"}, {"mtu", "حجم الحزمة MTU"}, {"network", "الشبكة"}, {"max-limit", "أقصى سرعة"}, {"target", "الهدف"}, {"group", "المجموعة"}, {"bytes", "البيانات"}, {"configuration.ssid", "اسم الشبكة"}, {"security.passphrase", "رمز الواي فاي"}};
+    static final String[][] LABELS = {{"name", "الاسم"}, {"host-name", "اسم الجهاز"}, {"address", "العنوان"}, {"mac-address", "MAC"}, {"status", "الحالة"}, {"type", "النوع"}, {"running", "متصل"}, {"disabled", "معطّل"}, {"dynamic", "تلقائي"}, {"chain", "السلسلة"}, {"action", "الإجراء"}, {"protocol", "البروتوكول"}, {"dst-port", "منفذ الوجهة"}, {"src-address", "المصدر"}, {"dst-address", "الوجهة"}, {"gateway", "البوابة"}, {"interface", "الواجهة"}, {"servers", "الخوادم"}, {"cpu-load", "المعالج %"}, {"free-memory", "الذاكرة الفارغة"}, {"total-memory", "كل الذاكرة"}, {"uptime", "مدة التشغيل"}, {"version", "الإصدار"}, {"board-name", "الطراز"}, {"comment", "ملاحظة"}, {"time", "الوقت"}, {"message", "الحدث"}, {"size", "الحجم"}, {"ssid", "اسم الشبكة"}, {"port", "المنفذ"}, {"password", "كلمة المرور"}, {"dst-port", "منفذ الوجهة"}, {"mtu", "حجم الحزمة MTU"}, {"network", "الشبكة"}, {"max-limit", "أقصى سرعة"}, {"target", "الهدف"}, {"group", "المجموعة"}, {"bytes", "البيانات"}, {"configuration.ssid", "اسم الشبكة"}, {"security.passphrase", "رمز الواي فاي"}, {"invalid", "غير صالح"}, {"src-port", "بورت المصدر"}, {"packets", "الحزم"}, {"in-interface", "منفذ الدخول"}, {"out-interface", "منفذ الخروج"}, {"to-addresses", "يحول إلى"}, {"to-ports", "إلى البورت"}, {"server", "السيرفر"}, {"expires-after", "ينتهي بعد"}, {"last-seen", "آخر ظهور"}, {"active-address", "العنوان الحالي"}, {"actual-mtu", "MTU الفعلي"}, {"rx-byte", "المستلم"}, {"tx-byte", "المرسل"}, {"last-link-up-time", "آخر اتصال"}, {"link-downs", "مرات الانقطاع"}, {"dynamic-servers", "سيرفرات المزود"}, {"cache-size", "حجم الذاكرة"}, {"cache-used", "المستعمل"}, {"allow-remote-requests", "يجيب الأجهزة"}, {"address-pool", "مجموعة العناوين"}, {"lease-time", "مدة العنوان"}, {"ranges", "المدى"}, {"bridge", "الجسر"}, {"vlan-id", "رقم VLAN"}, {"speed", "السرعة"}, {"last-logged-in", "آخر دخول"}, {"date", "التاريخ"}, {"topics", "النوع"}, {"creation-time", "تاريخ الإنشاء"}, {"public-key", "المفتاح العام"}, {"listen-port", "منفذ الاستماع"}, {"allowed-address", "العناوين المسموحة"}, {"last-handshake", "آخر مصافحة"}, {"signal", "الإشارة"}, {"on-event", "ينفذ"}, {"next-run", "التشغيل القادم"}, {"interval", "التكرار"}, {"run-count", "مرات التشغيل"}};
 
     interface Done { void run(String r) throws Exception; }
 
@@ -373,7 +373,8 @@ public class MainActivity extends Activity {
             btn.setTextColor(color(3));
             btn.setTextSize(16);
             btn.setBackground(shape(color(1)));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(72), 1);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            btn.setMinHeight(dp(76));
             p.setMargins(dp(4), dp(4), dp(4), dp(4));
             btn.setLayoutParams(p);
             btn.setOnClickListener(v -> run.run());
@@ -477,13 +478,19 @@ public class MainActivity extends Activity {
         return k;
     }
 
-    String describe(JSONObject o, int limit) {
+    /** الحقول المهمة أولاً بترتيب LABELS. */
+    List<String> ordered(JSONObject o) {
         List<String> keys = new ArrayList<>();
         for (String[] l : LABELS) if (o.has(l[0])) keys.add(l[0]);
         for (Iterator<String> it = o.keys(); it.hasNext(); ) {
             String k = it.next();
             if (!keys.contains(k) && !k.equals(".id")) keys.add(k);
         }
+        return keys;
+    }
+
+    String describe(JSONObject o, int limit) {
+        List<String> keys = ordered(o);
         StringBuilder s = new StringBuilder();
         for (int i = 0; i < Math.min(keys.size(), limit); i++) {
             String k = keys.get(i), v = o.optString(k);
@@ -553,9 +560,7 @@ public class MainActivity extends Activity {
         List<String> keys = new ArrayList<>();
         List<EditText> fields = new ArrayList<>();
         EditText free = new EditText(this);
-        if (o != null) for (Iterator<String> it = o.keys(); it.hasNext(); ) {
-            String k = it.next();
-            if (k.equals(".id")) continue;
+        if (o != null) for (String k : ordered(o)) {
             TextView name = new TextView(this);
             name.setText(label(k) + "  (" + k + ")");
             form.addView(name);

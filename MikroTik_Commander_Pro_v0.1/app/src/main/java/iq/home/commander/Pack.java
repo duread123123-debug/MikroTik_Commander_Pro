@@ -161,6 +161,23 @@ final class Pack {
         "?|اسم الراوتر|/system identity print|الاسم الحالي.",
         "?|ملاحظة الدخول|/system note print|النص الذي يظهر عند الدخول.",
         "?|تاريخ الإصدار|/system package update print|القناة والإصدار المثبت.",
-        "c|كتابة ملاحظة دخول|/system note set note='{النص}' show-at-login=yes|يظهر لكل من يدخل."
+        "c|كتابة ملاحظة دخول|/system note set note='{النص}' show-at-login=yes|يظهر لكل من يدخل.",
+        "#🌉 الجسر و VLAN",
+        "?|الجسور|/interface bridge print detail|إعدادات كل جسر.",
+        "?|منافذ الجسر وحالتها|/interface bridge port print|أي منفذ مدمج.",
+        "?|جدول MAC|/interface bridge host print|كل جهاز وعلى أي منفذ.",
+        "?|جدول VLAN|/interface bridge vlan print|أي VLAN على أي منفذ.",
+        "c|إخراج منفذ من الجسر|/interface bridge port remove [find where interface={المنفذ}]|يفصله عن الشبكة الداخلية. لا تخرج منفذك.",
+        "c|عزل منفذ|/interface bridge port set [find where interface={المنفذ}] horizon=1|المنافذ بنفس الرقم لا تتراسل مباشرة.",
+        "#🧾 السجل",
+        "?|آخر أحداث DHCP|/log print where topics~'dhcp'|دخول الأجهزة.",
+        "?|أحداث النظام|/log print where topics~'system'|التغييرات والتشغيل.",
+        "?|الأحداث الحرجة|/log print where topics~'critical'|أهم المشاكل.",
+        "?|أحداث PPPoE|/log print where message~'pppoe'|انقطاع واتصال المزود.",
+        "?|أحداث WireGuard|/log print where topics~'wireguard'|تظهر إذا كان تسجيلها مفعلاً.",
+        "#🌍 مواقع وأوقات",
+        "c|حجب موقع ونطاقاته|/ip dns static add name={الموقع} match-subdomain=yes address=0.0.0.0 comment=app-site|يحجب الموقع وكل ما تحته. DNS المشفر يتجاوزه.",
+        "c|حجب جهاز ليلاً|/ip firewall filter add chain=forward src-address={IP الجهاز} time={من مثل 22h}-{إلى مثل 23h59m},sun,mon,tue,wed,thu,fri,sat action=drop comment=app-night|يقطع مرور الجهاز بهذا الوقت. انقله لأعلى القواعد، ومع FastTrack قد لا يقطع الاتصالات القائمة.",
+        "c|حذف حجب الأوقات|/ip firewall filter remove [find where comment=app-night]|يلغي كل قواعد الوقت."
     };
 }
