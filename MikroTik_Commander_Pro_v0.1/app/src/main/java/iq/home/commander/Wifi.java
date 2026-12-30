@@ -40,8 +40,8 @@ final class Wifi {
                 });
                 a.body.addView(sw);
                 if (!o.optString("master-interface").isEmpty())
-                    a.button("🔒 عزل الضيوف عن أجهزة البيت", a.color(4), () ->
-                        a.change("منع مرور البيانات بين " + name + " وباقي أجهزة الجسر", "GET", "interface/bridge/filter", null, x -> isolate(name, new JSONArray(x))));
+                    a.button("🔒 عزل الضيوف عن البيت والراوتر", a.color(4), () ->
+                        a.change("منع " + name + " من الوصول لأجهزة البيت ولإدارة الراوتر", "GET", "interface/bridge/filter", null, x -> isolate(name, new JSONArray(x))));
                 a.button("✏️ تغيير الاسم والرمز", a.color(2), () -> form("تغيير الشبكة", ssid, (s, p) ->
                     a.change("الشبكة: " + s, "PATCH", "interface/wifi/" + id, body(s, p).toString(), x -> a.refresh())));
                 if (!pass.isEmpty()) a.button("🔳 مشاركة QR", a.color(4), () -> showQr(ssid, "WIFI:T:WPA;S:" + esc(ssid) + ";P:" + esc(pass) + ";;"));
@@ -56,21 +56,56 @@ final class Wifi {
             .put("security.authentication-types", "wpa2-psk,wpa3-psk");
     }
 
-    /** قاعدتا forward على الجسر: تمنع الضيف من أجهزة البيت، ويبقى الإنترنت و DHCP لأنها تمر بالراوتر نفسه. */
-    private void isolate(String name, JSONArray rules) throws Exception {
+    /**
+     * forward: تمنع الضيف من أجهزة البيت. input: تمنعه من إدارة الراوتر.
+     * نحدد عناوين الراوتر نفسه، لأن إنترنت الضيف يمر أيضاً من input الجسر فلا يصح منع كل شيء.
+     * يبقى له DHCP و DNS و ping.
+     */
+    private void isolate(String name, JSONArray rules) {
         String tag = "app-guest-" + name;
-        java.util.List<String> have = new java.util.ArrayList<>();
-        for (int i = 0; i < rules.length(); i++)
-            if (tag.equals(rules.getJSONObject(i).optString("comment"))) have.add(rules.getJSONObject(i).has("in-interface") ? "in-interface" : "out-interface");
-        for (String side : new String[]{"in-interface", "out-interface"}) {
-            if (have.contains(side)) continue;
-            JSONObject rule = new JSONObject().put("chain", "forward").put(side, name).put("action", "drop").put("comment", tag);
-            have.add(side);
-            a.request("PUT", "interface/bridge/filter", rule.toString(), x -> isolate(name, rules.put(rule)));
-            return;
+        a.task(() -> {
+            java.util.Set<String> have = new java.util.HashSet<>();
+            for (int i = 0; i < rules.length(); i++) {
+                JSONObject r = rules.getJSONObject(i);
+                String c = r.optString("comment");
+                if (c.equals(tag)) c += r.has("in-interface") ? ":in" : ":out";
+                have.add(c);
+            }
+            for (String side : new String[]{"in", "out"})
+                if (!have.contains(tag + ":" + side))
+                    a.api.call("PUT", "interface/bridge/filter", new JSONObject().put("chain", "forward")
+                        .put(side + "-interface", name).put("action", "drop").put("comment", tag).toString());
+            block(name, have, "ip/address", "ip", "dst-address", "/32");
+            try {
+                block(name, have, "ipv6/address", "ipv6", "dst-address6", "/128");
+            } catch (Exception e) {
+                return "الشبكة معزولة على IPv4 ✅\n⚠️ تعذر العزل على IPv6:\n" + e.getMessage();
+            }
+            return "الشبكة معزولة ✅\nتأكد بموبايل متصل بالضيوف أن الإنترنت يعمل، وأنه لا يفتح صفحة الراوتر ولا أجهزة البيت.";
+        }, r -> { a.message("الضيوف", r); a.refresh(); },
+            error -> a.message("العزل لم يكتمل", error + "\n\nاضغط «عزل الضيوف» مرة ثانية."));
+    }
+
+    /** لكل عنوان للراوتر: نسمح DNS عبر TCP، ونمنع باقي TCP و MAC-Winbox. */
+    private void block(String name, java.util.Set<String> have, String path, String proto, String field, String mask) throws Exception {
+        JSONArray list = new JSONArray(a.api.call("GET", path, null));
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject o = list.getJSONObject(i);
+            if ("true".equals(o.optString("disabled")) || "true".equals(o.optString("invalid"))) continue;
+            String ip = o.optString("address").split("/")[0];
+            if (ip.isEmpty()) continue;
+            // الترتيب مهم: السماح قبل المنع
+            String[][] wanted = {{"dns", "accept", "tcp", "53"}, {"tcp", "drop", "tcp", ""}, {"mac", "drop", "udp", "20561"}};
+            for (String[] w : wanted) {
+                String comment = "app-guest-" + name + ":" + w[0] + ":" + ip;
+                if (have.contains(comment)) continue;
+                JSONObject rule = new JSONObject().put("chain", "input").put("in-interface", name).put("mac-protocol", proto)
+                    .put(field, ip + mask).put("ip-protocol", w[2]).put("action", w[1]).put("comment", comment);
+                if (!w[3].isEmpty()) rule.put("dst-port", w[3]);
+                a.api.call("PUT", "interface/bridge/filter", rule.toString());
+                have.add(comment);
+            }
         }
-        a.message("الضيوف", "الشبكة معزولة ✅\nتأكد بموبايل متصل بالضيوف أنه لا يصل لأجهزة البيت.");
-        a.refresh();
     }
 
     /** الضيوف على نفس الـ bridge حتى يأخذوا عنواناً. */
