@@ -588,9 +588,26 @@ public class MainActivity extends Activity {
             cpuGauge.set(cpu);
             memGauge.set(mem);
             Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(32), false);
+            liveGauges(gen, cpuGauge, memGauge, uptime);
         });
         arrange.show(homeLabels(), homeTargets());
         widgets.start();
+    }
+
+    /** يحدث المعالج والذاكرة كل 4 ثوان ما دامت الرئيسية ظاهرة. */
+    private void liveGauges(int g, Gauge cpu, Gauge mem, TextView uptime) {
+        cpu.postDelayed(() -> {
+            if (g != gen || isFinishing() || isDestroyed()) return;
+            if (getWindow().getDecorView().getWindowVisibility() != View.VISIBLE) { liveGauges(g, cpu, mem, uptime); return; }
+            task(() -> api.call("GET", "system/resource", null), r -> {
+                JSONObject o = new JSONObject(r);
+                long total = o.optLong("total-memory"), free = o.optLong("free-memory");
+                cpu.set(o.optInt("cpu-load"));
+                mem.set(total > 0 ? (int) (100 * (total - free) / total) : 0);
+                Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(32), false);
+                liveGauges(g, cpu, mem, uptime);
+            }, error -> liveGauges(g, cpu, mem, uptime));
+        }, 4000);
     }
 
     /** زرّان متجاوران. */
@@ -937,8 +954,9 @@ public class MainActivity extends Activity {
         text("الكود", 16, color(4));
         card(c.script, color(3), null).setTextDirection(View.TEXT_DIRECTION_LTR);
         button("📋 نسخ القالب", color(4), () -> copy(c.script));
-        button("💾 حفظ في أوامري", color(4), () -> assistant.save(c.title, c.script));
-        button(c.readOnly ? "🔍 تنفيذ" : "⚡ تنفيذ", color(2), () -> {
+        // يملأ الخانات ويتأكد منها، ثم يسلم الأمر النهائي
+        Typed[] next = new Typed[1];
+        Runnable fill = () -> {
             String script = c.script;
             for (int i = 0; i < names.size(); i++) {
                 String v = fields.get(i).getText().toString().trim(), slot = "{" + names.get(i) + "}";
@@ -949,8 +967,10 @@ public class MainActivity extends Activity {
                 }
                 script = script.replace(slot, v);
             }
-            execute(script, c.readOnly);
-        });
+            next[0].on(script);
+        };
+        button("💾 حفظ في أوامري", color(4), () -> { next[0] = s -> assistant.save(c.title, s); fill.run(); });
+        button(c.readOnly ? "🔍 تنفيذ" : "⚡ تنفيذ", color(2), () -> { next[0] = s -> execute(s, c.readOnly); fill.run(); });
     }
 
     void terminal() {
