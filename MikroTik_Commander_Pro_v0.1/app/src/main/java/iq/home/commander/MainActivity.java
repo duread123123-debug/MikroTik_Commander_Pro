@@ -55,6 +55,8 @@ public class MainActivity extends Activity {
     final Explorer explorer = new Explorer(this);
     final Assistant assistant = new Assistant(this);
     final SafeMode safe = new SafeMode(this);
+    final Winbox winbox = new Winbox(this);
+    private int tab;
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
@@ -133,14 +135,16 @@ public class MainActivity extends Activity {
         Runnable[] to = {this::home, this::sections, extras::devices, this::settingsPage};
         for (int i = 0; i < names.length; i++) {
             Runnable target = to[i];
+            int index = i;
             TextView t = new TextView(this);
             t.setText(names[i]);
             t.setGravity(android.view.Gravity.CENTER);
             t.setTextColor(color(3));
             t.setTextSize(12);
             t.setPadding(0, dp(8), 0, dp(8));
-            t.setBackground(Ui.ripple(Ui.box(0, 0, dp(14))));
+            t.setBackground(Ui.ripple(Ui.box(tab == i ? color(2) & 0x33ffffff : 0, 0, dp(14))));
             t.setOnClickListener(v -> {
+                tab = index;
                 stack.clear();
                 stack.add(this::home);
                 if (names[0].contentEquals(t.getText())) refresh(); else open(target);
@@ -158,18 +162,14 @@ public class MainActivity extends Activity {
         refresh();
     }
 
-    void sections() {
-        screen("جميع الأقسام", "اختر القسم لبدء الإدارة");
-        card("🗂 كل قوائم الراوتر\nمقروءة من جهازك وإصدارك", color(3), () -> open(() -> explorer.menu("")));
-        card("📚 مكتبة الأوامر\nأوامر جاهزة بشرح عربي", color(3), () -> open(explorer::library));
-        for (ToolsHelper.Group g : ToolsHelper.GROUPS)
-            card(g.icon + " " + g.name + "\n" + g.desc, color(3), () -> open(() -> group(g)));
-    }
+    void sections() { winbox.sections(); }
 
     void settingsPage() {
         screen("الإعدادات", "ضبط التطبيق والراوتر");
         card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), this::toggleTheme);
         card("🎨 ألوان أخرى\n" + THEME_NAMES[theme], color(3), this::themes);
+        card("🔄 تحديث النظام\nفحص إصدار RouterOS", color(3), () -> open(() -> explorer.menu("system/package")));
+        card("⛔ إعادة التشغيل\nتشغيل الراوتر من جديد", DANGER, () -> execute("/system reboot", false));
         card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
         card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
         card("⚙️ بيانات التطبيق\nمسح السجل والمفاتيح", color(3), () -> open(assistant::settings));
@@ -414,6 +414,8 @@ public class MainActivity extends Activity {
             request("GET", "system/resource", null, r -> {
                 logged = true;
                 backedUp = false;
+                tab = 0;
+                keepRouter(api.host, api.user);
                 stack.clear();
                 open(this::home);
                 if (remember.isChecked()) vault.save("router:" + api.user + "@" + api.host, api.pass);
@@ -424,6 +426,7 @@ public class MainActivity extends Activity {
             if (!vault.has(n)) { message("تنبيه", "ادخل أول مرة بكلمة المرور وفعّل خيار الحفظ"); return; }
             vault.load(n, secret -> { p.setText(secret); enter.performClick(); });
         });
+        savedRouters(h, u);
         button("🗄 أدوات NAS بدون الراوتر", color(4), () -> open(nas::screen));
         button("🎓 دليل ودروس", color(4), () -> open(extras::lessons));
         button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
@@ -444,7 +447,8 @@ public class MainActivity extends Activity {
 
     void home() {
         screen("◈ لوحة التحكم", api.host);
-        TextView status = card("جارٍ قراءة حالة الراوتر...", color(3), this::refresh);
+        TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);
+        android.widget.ProgressBar cpuBar = meter(), memBar = meter();
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
@@ -453,8 +457,10 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject(r);
             long total = o.optLong("total-memory"), free = o.optLong("free-memory");
             int cpu = o.optInt("cpu-load"), mem = total > 0 ? (int) (100 * (total - free) / total) : 0;
-            status.setText(o.optString("board-name") + "  •  RouterOS " + o.optString("version")
-                + "\nالمعالج " + bar(cpu) + "\nالذاكرة " + bar(mem) + "\nمدة التشغيل: " + o.optString("uptime"));
+            Ui.decorate(status, "🟢 " + o.optString("board-name") + " • RouterOS " + o.optString("version")
+                + "\nالمعالج " + cpu + "%   •   الذاكرة " + mem + "%\nمدة التشغيل: " + o.optString("uptime") + "   •   متصل " + api.host, color(3), color(4), dp(46), false);
+            cpuBar.setProgress(cpu);
+            memBar.setProgress(mem);
         });
         card("📱 الأجهزة\nكل المتصلين بالشبكة", color(3), () -> open(extras::devices));
         card("📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", color(3), () -> open(extras::traffic));
@@ -493,6 +499,34 @@ public class MainActivity extends Activity {
             btn.setOnClickListener(v -> run.run());
             row.addView(btn);
         }
+    }
+
+    private android.widget.ProgressBar meter() {
+        android.widget.ProgressBar p = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        p.setMax(100);
+        p.setProgressTintList(android.content.res.ColorStateList.valueOf(color(2)));
+        body.addView(p, new LinearLayout.LayoutParams(-1, dp(12)));
+        return p;
+    }
+
+    /** الراوترات التي دخلتها سابقاً، بدون كلمات المرور. */
+    private void savedRouters(EditText h, EditText u) {
+        String all = prefs.getString("routers", "");
+        if (all.isEmpty()) return;
+        text("أجهزة محفوظة", 17, color(3));
+        for (String line : all.split("\n")) {
+            String[] r = line.split("\t");
+            if (r.length < 2) continue;
+            card("🛜 " + r[0] + "\n" + r[1] + " — اضغط لملء الحقول", color(3), () -> { h.setText(r[0]); u.setText(r[1]); });
+        }
+    }
+
+    private void keepRouter(String host, String user) {
+        StringBuilder s = new StringBuilder(host + "\t" + user);
+        int n = 1;
+        for (String line : prefs.getString("routers", "").split("\n"))
+            if (!line.isEmpty() && !line.startsWith(host + "\t") && n++ < 4) s.append('\n').append(line);
+        prefs.edit().putString("routers", s.toString()).apply();
     }
 
     String bar(int percent) {
