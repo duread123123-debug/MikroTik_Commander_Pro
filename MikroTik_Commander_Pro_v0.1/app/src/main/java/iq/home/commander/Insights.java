@@ -25,6 +25,7 @@ final class Insights {
     static final class Graph extends View {
         private final List<long[]> points = new ArrayList<>();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean percent;
         Graph(Context c) { super(c); p.setStrokeWidth(5); p.setTextSize(32); }
         void add(long rx, long tx) {
             points.add(new long[]{rx, tx});
@@ -32,7 +33,7 @@ final class Insights {
             invalidate();
         }
         @Override protected void onDraw(Canvas c) {
-            long max = 1000000;
+            long max = percent ? 100 : 1000000;
             for (long[] v : points) max = Math.max(max, Math.max(v[0], v[1]));
             int w = getWidth(), h = getHeight() - 8;
             for (int k = 0; k < 2; k++) {
@@ -42,7 +43,7 @@ final class Insights {
                         i * w / 59f, h - points.get(i)[k] * (h - 40f) / max, p);
             }
             p.setColor(0xff9ca3af);
-            c.drawText("max " + max / 1000000 + " Mbps   (rx أزرق، tx برتقالي)", 8, 32, p);
+            c.drawText(percent ? "100%   (المعالج أزرق، الذاكرة برتقالي)" : "max " + max / 1000000 + " Mbps   (rx أزرق، tx برتقالي)", 8, 32, p);
         }
     }
 
