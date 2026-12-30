@@ -113,10 +113,16 @@ public class MainActivity extends Activity {
         if (logged) page.addView(navBar());
         setContentView(page);
         TextView brand = text("MikroTik Commander Pro", 13, color(2));
-        brand.setCompoundDrawablesRelative(Ui.logo(dp(30)), null, null, null);
+        brand.setCompoundDrawablesRelative(appLogo(dp(30)), null, null, null);
         brand.setCompoundDrawablePadding(dp(8));
         text(title.replace("◈ ", ""), 26, color(2)).setTypeface(null, 1);
         if (!subtitle.isEmpty()) text(subtitle, 14, color(4));
+    }
+
+    private android.graphics.drawable.Drawable appLogo(int size) {
+        android.graphics.drawable.Drawable d = getDrawable(R.drawable.app_icon);
+        d.setBounds(0, 0, size, size);
+        return d;
     }
 
     private View navBar() {
@@ -382,7 +388,7 @@ public class MainActivity extends Activity {
         logged = false;
         screen("تسجيل الدخول", "اتصل بالراوتر لإدارة شبكتك");
         android.widget.ImageView big = new android.widget.ImageView(this);
-        big.setImageDrawable(Ui.logo(dp(96)));
+        big.setImageDrawable(appLogo(dp(96)));
         body.addView(big, 1, new LinearLayout.LayoutParams(-1, dp(120)));
         text("عنوان الراوتر", 15, color(3));
         EditText h = field("192.168.88.1", api.host);
