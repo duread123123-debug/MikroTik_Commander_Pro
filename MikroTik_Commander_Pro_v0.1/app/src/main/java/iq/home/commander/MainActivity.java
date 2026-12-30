@@ -564,10 +564,11 @@ public class MainActivity extends Activity {
         gauges.setBackground(look.box(color(1), "العدادات", dp(26)));
         int edge = dp(8) + look.spread();
         gauges.setPadding(edge, edge, edge, edge);
-        int accent = DARK[theme] ? 0xff29c5ff : color(2);
+        int accent = look.indicator(DARK[theme] ? 0xff29c5ff : color(2));
         Gauge cpuGauge = new Gauge(this, "المعالج", "CPU", accent, color(3), color(4));
         Gauge memGauge = new Gauge(this, "الذاكرة", "RAM", accent, color(3), color(4));
         cpuGauge.style = memGauge.style = style;
+        cpuGauge.valueColor = memGauge.valueColor = look.percentColor(color(3));
         for (Gauge g : new Gauge[]{cpuGauge, memGauge})
             gauges.addView(g, style == 1 ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(gauges, new LinearLayout.LayoutParams(-1, -2));

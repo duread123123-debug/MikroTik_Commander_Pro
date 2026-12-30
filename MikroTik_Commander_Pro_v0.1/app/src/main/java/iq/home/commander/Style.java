@@ -49,6 +49,10 @@ final class Style {
     /** المساحة التي يحتاجها التوهج حول البطاقة. */
     int spread() { return mode() >= 2 ? a.dp(8) : 0; }
 
+    /** لون المؤشر ولون النسبة، و0 يعني الافتراضي. */
+    int indicator(int fallback) { int c = a.pref("ic"); return c != 0 ? c : fallback; }
+    int percentColor(int fallback) { int c = a.pref("pc"); return c != 0 ? c : fallback; }
+
     // ───── رسم الإطار ─────
     Drawable box(int fill, String key, int radius) { return box(fill, key, radius, 0); }
 
@@ -151,6 +155,10 @@ final class Style {
         slider("تدرج الوضع الفاتح", "%", 0, 100, shadePercent("sh0"), v -> put("sh0", v), null);
         slider("تدرج الوضع الداكن", "%", 0, 100, shadePercent("sh1"), v -> put("sh1", v), null);
 
+        a.text("المؤشر والنسبة (للعدادات والمؤشرات)", 18, a.color(3));
+        a.button("🎚 لون المؤشر", a.color(4), () -> pick("لون المؤشر", indicator(a.color(2)), c -> { put("ic", c); a.refresh(); }));
+        a.button("💯 لون النسبة المئوية", a.color(4), () -> pick("لون النسبة المئوية", percentColor(a.color(3)), c -> { put("pc", c); a.refresh(); }));
+
         a.text("الخط", 18, a.color(3));
         slider("حجم الخط", "%", 70, 150, fontPercent(), v -> put("fs", v),
             v -> sample.setTextSize(14 * v / 100f));
@@ -185,7 +193,7 @@ final class Style {
             e.apply();
         }));
         a.button("↺ إرجاع المظهر الأصلي", a.color(4), () -> a.arrange.confirm("يرجع حجم الخط ولونه والإطار وتدرج الوضعين للأصل. الثيم والتمييز يبقون.", () ->
-            a.prefs.edit().remove("fs").remove("zoom").remove("fc0").remove("fc1").remove("bm").remove("bc").remove("bw").remove("sh0").remove("sh1").apply()));
+            a.prefs.edit().remove("fs").remove("zoom").remove("fc0").remove("fc1").remove("bm").remove("bc").remove("bw").remove("sh0").remove("sh1").remove("ic").remove("pc").apply()));
     }
 
     private void setMode(int m) {
@@ -230,15 +238,26 @@ final class Style {
         bar.setMax(max - min);
         bar.setProgress(now - min);
         bar.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12));
+        android.content.res.ColorStateList tint = android.content.res.ColorStateList.valueOf(indicator(a.color(2)));
+        bar.setProgressTintList(tint);
+        bar.setThumbTintList(tint);
+        // النسبة وحدها تأخذ لونها المختار
+        label.setText(colored(name, now, unit));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int v, boolean user) {
-                label.setText(name + ": " + (v + min) + unit);
+                label.setText(colored(name, v + min, unit));
                 if (live != null) live.on(v + min);
             }
             public void onStartTrackingTouch(SeekBar s) { }
             public void onStopTrackingTouch(SeekBar s) { save.on(s.getProgress() + min); a.refresh(); }
         });
         a.body.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private CharSequence colored(String name, int value, String unit) {
+        android.text.SpannableString s = new android.text.SpannableString(name + ": " + value + unit);
+        s.setSpan(new android.text.style.ForegroundColorSpan(percentColor(a.color(3))), name.length() + 2, s.length(), 0);
+        return s;
     }
 
     /** ألوان عادية ومتوهجة، أو أي لون بالمؤشرات. القيمة 0 تعني الافتراضي. */

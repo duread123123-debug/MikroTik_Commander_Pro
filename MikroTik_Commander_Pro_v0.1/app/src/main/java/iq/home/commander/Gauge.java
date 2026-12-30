@@ -15,6 +15,7 @@ final class Gauge extends View {
     private int value = -1;
     /** 0 دائري، 1 شريط، 2 عداد بإبرة */
     int style;
+    int valueColor;
 
     Gauge(Context c, String name, String english, int accent, int ink, int muted) {
         super(c);
@@ -22,6 +23,7 @@ final class Gauge extends View {
         this.english = english;
         this.accent = accent;
         this.ink = ink;
+        this.valueColor = ink;
         this.muted = muted;
     }
 
@@ -67,7 +69,9 @@ final class Gauge extends View {
         p.setColor(ink);
         p.setTypeface(Typeface.DEFAULT_BOLD);
         p.setTextSize(w * 0.17f);
+        p.setColor(valueColor);
         c.drawText(value < 0 ? "…" : value + "%", cx, cy + w * 0.06f, p);
+        p.setColor(ink);
         p.setTextSize(w * 0.1f);
         c.drawText(name, cx, cy + radius + w * 0.17f, p);
         p.setTypeface(Typeface.DEFAULT);
@@ -95,7 +99,7 @@ final class Gauge extends View {
     private void bar(Canvas c) {
         float w = getWidth(), pad = w * 0.04f, size = w * 0.05f, y = w * 0.13f;
         label(c, name + "  " + english, w - pad, w * 0.07f, size, ink, Paint.Align.RIGHT);
-        label(c, value < 0 ? "…" : value + "%", pad, w * 0.07f, size, ink, Paint.Align.LEFT);
+        label(c, value < 0 ? "…" : value + "%", pad, w * 0.07f, size, valueColor, Paint.Align.LEFT);
         line(c, pad, w - pad, y, w * 0.035f, (muted & 0x00ffffff) | 0x44000000);
         // يمتلئ من اليمين
         if (value > 0) line(c, w - pad, w - pad - (w - 2 * pad) * value / 100f, y, w * 0.035f, accent);
@@ -116,11 +120,11 @@ final class Gauge extends View {
         double angle = Math.toRadians(180 + Math.max(value, 0) * 1.8);
         p.setStrokeCap(Paint.Cap.ROUND);
         p.setStrokeWidth(w * 0.025f);
-        p.setColor(ink);
+        p.setColor(accent);
         c.drawLine(cx, cy, cx + radius * 0.8f * (float) Math.cos(angle), cy + radius * 0.8f * (float) Math.sin(angle), p);
         p.setStyle(Paint.Style.FILL);
         c.drawCircle(cx, cy, w * 0.04f, p);
-        label(c, value < 0 ? "…" : value + "%", cx, cy + w * 0.19f, w * 0.15f, ink, Paint.Align.CENTER);
+        label(c, value < 0 ? "…" : value + "%", cx, cy + w * 0.19f, w * 0.15f, valueColor, Paint.Align.CENTER);
         label(c, name + " " + english, cx, cy + w * 0.32f, w * 0.085f, muted, Paint.Align.CENTER);
     }
 }
