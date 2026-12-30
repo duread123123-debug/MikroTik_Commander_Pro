@@ -27,6 +27,7 @@ final class Plus {
     void screen() {
         a.screen("🧰 أدوات إضافية", "");
         if (a.logged) {
+            a.card("🔔 تنبيهات الراوتر والويدجت\nجهاز جديد، انقطاع، حرارة، تحديث", a.color(3), () -> RouterWatch.setup(a));
             a.card("⏰ جدولة الإنترنت\nاختر جهازاً ثم «جدولة الإنترنت»", a.color(3), () -> a.open(a.extras::devices));
             a.card("📅 الاستهلاك اليومي والشهري\nعلى منفذ المزود", a.color(3), () -> a.open(this::usage));
             a.card("♻️ استرجاع نسخة احتياطية\nمن النسخ الموجودة على الراوتر", a.color(3), () -> a.open(this::restore));
