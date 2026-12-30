@@ -31,13 +31,39 @@ final class Winbox {
 
     void sections() {
         a.screen("جميع الأقسام", "مرتبة مثل WinBox");
-        for (int i = 0; i < MENU.length; i++) {
+        android.widget.EditText search = a.field("🔎 ابحث بالأقسام", query);
+        android.widget.LinearLayout out = new android.widget.LinearLayout(a);
+        out.setOrientation(android.widget.LinearLayout.VERTICAL);
+        a.body.addView(out);
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int x, int y, int z) { }
+            @Override public void onTextChanged(CharSequence s, int x, int y, int z) { }
+            @Override public void afterTextChanged(android.text.Editable e) { query = e.toString(); list(out); }
+        });
+        list(out);
+    }
+
+    private String query = "";
+
+    private void list(android.widget.LinearLayout out) {
+        out.removeAllViews();
+        android.widget.LinearLayout page = a.body;
+        a.body = out;
+        String q = query.trim().toLowerCase();
+        if (!q.isEmpty()) {
+            for (String line : MENU) {
+                if (line.startsWith("#") || !line.toLowerCase().contains(q)) continue;
+                String[] p = line.split("\\|");
+                a.card(p[0] + "\n" + p[2], a.color(3), () -> a.open(() -> a.explorer.menu(p[1])));
+            }
+        } else for (int i = 0; i < MENU.length; i++) {
             if (!MENU[i].startsWith("#")) continue;
             int at = i;
             String[] p = MENU[i].substring(1).split("\\|");
             a.card(p[0] + "\n" + p[1], a.color(3), () -> a.open(() -> section(at)));
         }
         a.card("🗂 كل قوائم الراوتر\nأي قائمة غير مذكورة، مقروءة من جهازك", a.color(3), () -> a.open(() -> a.explorer.menu("")));
+        a.body = page;
     }
 
     private void section(int at) {
