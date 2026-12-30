@@ -36,7 +36,7 @@ final class Vpn {
     private void create(String name) {
         if (!name.matches("[A-Za-z0-9_-]{1,20}")) { a.message("خطأ", "اسم إنگليزي بدون فراغات"); return; }
         a.task(() -> {
-            a.api.call("POST", "system/backup/save", new JSONObject().put("name", "app-wg-" + System.currentTimeMillis()).toString());
+            a.api.call("POST", "system/backup/save", new JSONObject().put("name", "app-wg").toString());
             JSONObject server = find(get("interface/wireguard"), "name", IF);
             if (server == null) {
                 put("interface/wireguard", new JSONObject().put("name", IF).put("listen-port", "13231"));
@@ -65,8 +65,10 @@ final class Vpn {
             JSONObject peer = put("interface/wireguard/peers", new JSONObject().put("interface", IF).put("name", name)
                 .put("private-key", "auto").put("allowed-address", NET + n + "/32"));
             String key = peer.optString("private-key");
+            // نستعمل DNS الراوتر فقط إذا كان يجيب الأجهزة
+            String dns = "true".equals(new JSONObject(a.api.call("GET", "ip/dns", null)).optString("allow-remote-requests")) ? NET + "1" : "1.1.1.1";
             if (key.length() < 40) throw new Exception("لم يرجع المفتاح. يحتاج المستخدم صلاحية sensitive");
-            return "[Interface]\nPrivateKey = " + key + "\nAddress = " + NET + n + "/32\nDNS = " + NET + "1\n\n[Peer]\nPublicKey = "
+            return "[Interface]\nPrivateKey = " + key + "\nAddress = " + NET + n + "/32\nDNS = " + dns + "\n\n[Peer]\nPublicKey = "
                 + server.optString("public-key") + "\nEndpoint = " + host + ":13231\nAllowedIPs = 0.0.0.0/0\nPersistentKeepalive = 25\n";
         }, config -> {
             a.message("إعداد " + name, "امسح الـ QR من تطبيق WireGuard، أو انسخ النص. لا تشاركه مع أحد.\n\n" + config);
