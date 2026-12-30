@@ -151,7 +151,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int code, int result, android.content.Intent data) {
         if (code == Insights.SAVE && result == RESULT_OK && data != null) insights.write(data.getData());
         if ((code == Backup.SAVE || code == Backup.LOAD) && result == RESULT_OK && data != null) backup.result(code, data.getData());
-        if ((code == NasFiles.DOWN || code == NasFiles.UP) && result == RESULT_OK && data != null) files.result(code, data.getData());
+        if ((code == NasFiles.DOWN || code == NasFiles.UP) && result == RESULT_OK && data != null) files.result(code, data);
     }
 
     // ───── عناصر الواجهة ─────
