@@ -153,7 +153,7 @@ final class Explorer {
         if (names.size() % 2 == 1) a.button(names.get(names.size() - 1), a.color(2), opens.get(names.size() - 1));
     }
 
-    private void packed(String e) {
+    void packed(String e) {
         String[] p = e.split("\\|");
         String script = p[2].replace('\'', '"');
         boolean read = p[0].equals("?");
@@ -167,10 +167,22 @@ final class Explorer {
 
     private static String last(String path) { return path.substring(path.lastIndexOf('/') + 1); }
 
+    /** يطابق القالب مع الأمر حتى بعد ملء خاناته. */
+    private static boolean same(String template, String script) {
+        StringBuilder regex = new StringBuilder();
+        for (String part : template.replace('\'', '"').split("\\{[^}]*\\}", -1))
+            regex.append(regex.length() == 0 ? "" : ".+?").append(java.util.regex.Pattern.quote(part));
+        return script.matches(regex.toString());
+    }
+
     /** شرح عربي لأي أمر: من الأمثلة، وإلا من أجزاء الأمر. */
     static String explain(String script) {
-        for (String e : Pack.ALL) { String[] p = e.split("\\|"); if (p.length > 3 && p[2].replace('\'', '"').equals(script)) return p[3]; }
-        for (String e : EXAMPLES) { String[] p = e.split("\\|"); if (p[2].replace('\'', '"').equals(script)) return p[3]; }
+        for (String e : Pack.ALL) { String[] p = e.split("\\|"); if (p.length > 3 && same(p[2], script)) return p[1] + ": " + p[3]; }
+        for (String e : EXAMPLES) { String[] p = e.split("\\|"); if (same(p[2], script)) return p[1] + ": " + p[3]; }
+        for (ToolsHelper.Group g : ToolsHelper.GROUPS)
+            for (ToolsHelper.Tool t : g.tools)
+                for (ToolsHelper.Cmd c : t.cmds)
+                    if (same(c.script, script)) return c.title + " — " + t.desc;
         StringBuilder out = new StringBuilder();
         for (String part : script.split(";")) {
             String where = "", what = "";

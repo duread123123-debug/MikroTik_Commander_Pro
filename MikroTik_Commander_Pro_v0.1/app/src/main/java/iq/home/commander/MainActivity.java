@@ -253,16 +253,26 @@ public class MainActivity extends Activity {
             .setMessage(what + note + "\n\n⚠️ تعطيل الواجهة أو القاعدة التي تتصل من خلالها يقطع اتصالك.")
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("نفّذ", (d, w) -> {
-                if (backedUp) { request(method, path, json, done); return; }
-                String name = "app-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
-                request("POST", "system/backup/save", "{\"name\":\"" + name + "\"}", x -> {
-                    backedUp = true;
-                    request(method, path, json, done);
-                });
+                backedRequest(method, path, json, done);
             }).show();
     }
 
+    /** لا ينفذ أي أمر قبل تحذير يشرح عمله. */
     void execute(String script, boolean readOnly) {
+        boolean danger = script.matches("(?s).*\\b(remove|reboot|shutdown|reset|disable|upgrade|install)\\b.*");
+        String why = Explorer.explain(script);
+        if (why.isEmpty()) why = "أمر مكتوب يدوياً وليس له شرح جاهز. لا تنفذه إذا لا تعرف معناه.";
+        String level = readOnly ? "🔍 قراءة فقط، لا يغير شيئاً."
+            : danger ? "⛔ أمر خطر: قد يحذف أو يوقف شيئاً أو يقطع اتصالك."
+            : "⚠️ هذا الأمر يغير إعدادات الراوتر.";
+        if (!readOnly && !backedUp) level += "\nستُحفظ نسخة احتياطية على الراوتر أولاً.";
+        new AlertDialog.Builder(this).setTitle(readOnly ? "قبل التنفيذ" : "تحذير")
+            .setMessage(level + "\n\n💡 ماذا يعمل:\n" + why + "\n\nالأمر:\n" + script)
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("نفّذ", (d, w) -> run(script, readOnly)).show();
+    }
+
+    private void run(String script, boolean readOnly) {
         assistant.remember(script);
         try {
             String json = new JSONObject().put("script", script).put("as-string", "true").toString();
@@ -271,10 +281,19 @@ public class MainActivity extends Activity {
                 message("النتيجة", out.trim().isEmpty() ? "تم ✅" : out);
             };
             if (readOnly) request("POST", "execute", json, show);
-            else change(script, "POST", "execute", json, show);
+            else backedRequest("POST", "execute", json, show);
         } catch (Exception e) {
             message("خطأ", String.valueOf(e.getMessage()));
         }
+    }
+
+    private void backedRequest(String method, String path, String json, Done done) {
+        if (backedUp) { request(method, path, json, done); return; }
+        String name = "app-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        request("POST", "system/backup/save", "{\"name\":\"" + name + "\"}", x -> {
+            backedUp = true;
+            request(method, path, json, done);
+        });
     }
 
     // ───── الشاشات ─────
@@ -351,6 +370,7 @@ public class MainActivity extends Activity {
         button("🛡 الوصول من خارج البيت (WireGuard)", color(2), () -> open(vpn::screen));
         button("🗂 كل قوائم الراوتر (من الجهاز)", color(2), () -> open(() -> explorer.menu("")));
         tiles("🩺 تشخيص الإنترنت", () -> open(assistant::diagnose), "💾 أوامري", () -> open(assistant::mine));
+        tiles("🧰 إعدادات سريعة", () -> open(assistant::quick), "⚙️ إعدادات التطبيق", () -> open(assistant::settings));
         button("📚 مكتبة الأوامر الجاهزة", color(2), () -> open(explorer::library));
         text("الأقسام", 18, color(3));
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)

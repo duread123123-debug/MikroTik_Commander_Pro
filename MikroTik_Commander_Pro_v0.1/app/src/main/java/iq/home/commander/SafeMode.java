@@ -27,12 +27,17 @@ final class SafeMode {
         a.screen("🛟 الوضع الآمن", "إذا انقطع اتصالك قبل الحفظ، الراوتر يرجع التغييرات تلقائياً");
         if (active()) {
             a.card("✅ الوضع الآمن مفعل على " + host, MainActivity.OK, null);
-            a.button("💾 خروج وحفظ التغييرات", a.color(2), () -> leave(true));
-            a.button("↩️ خروج والتراجع عن التغييرات", MainActivity.DANGER, () -> leave(false));
+            a.button("💾 خروج وحفظ التغييرات", a.color(2), () -> confirm("تصبح كل التغييرات دائمة.", () -> leave(true)));
+            a.button("↩️ خروج والتراجع عن التغييرات", MainActivity.DANGER, () -> confirm("تُلغى كل التغييرات التي تمت منذ دخول الوضع الآمن.", () -> leave(false)));
         } else {
-            a.button("🛟 دخول الوضع الآمن", a.color(2), this::enter);
+            a.button("🛟 دخول الوضع الآمن", a.color(2), () -> confirm("يفتح جلسة SSH. أي تغيير بعدها يُلغى إذا انقطع الاتصال قبل الحفظ.", this::enter));
         }
         a.card("1. ادخل الوضع الآمن.\n2. نفذ تغييراتك على خطوات صغيرة (الراوتر يتذكر 100 تغيير).\n3. تأكد أن كل شيء يعمل ثم اضغط حفظ.\n\nيحتاج خدمة SSH مفعلة على المنفذ 22 ومستخدماً له صلاحية ssh. إغلاق التطبيق أو انقطاع الشبكة يعني التراجع.", a.color(3), null);
+    }
+
+    private void confirm(String why, Runnable yes) {
+        new android.app.AlertDialog.Builder(a).setTitle("تحذير").setMessage(why)
+            .setNegativeButton("إلغاء", null).setPositiveButton("متابعة", (d, w) -> yes.run()).show();
     }
 
     private void enter() {

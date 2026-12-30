@@ -67,6 +67,37 @@ final class Assistant {
         a.prefs.edit().putString("recent", s.toString()).apply();
     }
 
+    private static final String[] QUICK = {
+        "c|اسم الراوتر|/system identity set name={الاسم}|يغير الاسم الظاهر على الشبكة.",
+        "c|اسم شبكة الواي فاي|/interface wifi set {الواجهة مثل wifi1} configuration.ssid='{الاسم الجديد}'|تنقطع الأجهزة وتتصل بالاسم الجديد.",
+        "c|رمز الواي فاي|/interface wifi set {الواجهة مثل wifi1} security.passphrase='{الرمز}'|يغير الرمز، 8 أحرف على الأقل.",
+        "c|كلمة مرور مستخدم|/user set [find name={المستخدم}] password='{كلمة المرور}'|بعدها سجل الدخول من جديد.",
+        "c|سيرفرات DNS|/ip dns set servers={السيرفرات مثل 1.1.1.1,8.8.8.8}|يغير ترجمة أسماء المواقع.",
+        "c|توقيت بغداد|/system clock set time-zone-name=Asia/Baghdad|يضبط المنطقة الزمنية.",
+        "c|نسخة احتياطية|/system backup save name={اسم النسخة}|تحفظ الإعدادات بملف على الراوتر.",
+        "?|فحص التحديثات|/system package update print|يعرض القناة والإصدار المثبت.",
+        "c|إعادة تشغيل|/system reboot|ينقطع الإنترنت حتى يشتغل من جديد."
+    };
+
+    void quick() {
+        a.screen("🧰 إعدادات سريعة", "أهم إعدادات الراوتر بمكان واحد");
+        for (String q : QUICK) a.explorer.packed(q);
+    }
+
+    void settings() {
+        a.screen("⚙️ إعدادات التطبيق", "تخص التطبيق فقط، لا تغير الراوتر");
+        a.button("🕘 مسح سجل آخر الأوامر", a.color(4), () -> forget("recent", "سجل الأوامر"));
+        a.button("💾 مسح كل الأوامر المحفوظة", a.color(4), () -> forget("mine", "الأوامر المحفوظة"));
+        a.button("🔑 نسيان مفتاح SSH للراوتر", a.color(4), () -> forget("rkey:" + a.api.host.split(":")[0], "مفتاح SSH، وسيطلب الموافقة من جديد"));
+    }
+
+    private void forget(String key, String what) {
+        new android.app.AlertDialog.Builder(a).setTitle("تأكيد")
+            .setMessage("سيتم مسح " + what + ".")
+            .setNegativeButton("إلغاء", null)
+            .setPositiveButton("امسح", (d, w) -> a.prefs.edit().remove(key).apply()).show();
+    }
+
     void mine() {
         a.screen("💾 أوامري المحفوظة", "احفظ الأوامر التي تستعملها كثيراً");
         EditText name = a.field("اسم الأمر بالعربي", ""), cmd = a.field("/ip address print", "");
