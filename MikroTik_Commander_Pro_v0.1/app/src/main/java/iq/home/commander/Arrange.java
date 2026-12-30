@@ -28,6 +28,8 @@ final class Arrange {
     private Runnable[] targets;
     private String selected;
     private final List<String> history = new ArrayList<>();
+    private final java.util.Map<String, String> values = new java.util.HashMap<>();
+    private Board board;
     Arrange(MainActivity a) { this.a = a; }
 
     private static final class Item {
@@ -121,7 +123,7 @@ final class Arrange {
         labels = l;
         targets = t;
         List<Item> items = load();
-        Board board = new Board(a, items);
+        board = new Board(a, items);
         a.body.addView(board, new LinearLayout.LayoutParams(-1, -2));
         int hidden = 0;
         for (Item i : items) if (i.hidden) hidden++;
@@ -134,6 +136,12 @@ final class Arrange {
             a.prefs.edit().remove(store()).apply();
             selected = null;
         }));
+    }
+
+    /** يحدث قيمة مربع حي بدون إعادة بناء الشاشة. */
+    void update(String k, String value) {
+        values.put(k, value);
+        if (board != null) board.restyle(k);
     }
 
     void editor(String[] l, Runnable[] t) {
@@ -223,18 +231,25 @@ final class Arrange {
             }
         }
 
+        void restyle(String k) {
+            for (int n = 0; n < visible.size(); n++)
+                if (visible.get(n).key.equals(k)) style((TextView) getChildAt(n), visible.get(n));
+        }
+
         private void style(TextView v, Item i) {
+            String value = values.containsKey(i.key) ? values.get(i.key) : "…";
+            String label = Widgets.live(i.key) ? i.label.split("\n")[0] + "\n" + value : i.label;
             boolean wide = i.w >= 3 && i.h == 1;
             if (wide) {
-                Ui.decorate(v, i.label, a.color(3), a.color(4), a.dp(44), true);
+                Ui.decorate(v, label, a.color(3), a.color(4), a.dp(44), true);
                 v.setTextSize(14 * a.zoom());
             } else {
                 String[] p = Ui.split(i.label.split("\n")[0]);
-                v.setText(p[1]);
+                v.setText(Widgets.live(i.key) ? p[1] + "\n" + value : p[1]);
                 v.setTextColor(a.color(3));
                 v.setGravity(android.view.Gravity.CENTER);
                 v.setTextSize((i.w == 1 ? 11 : 14) * a.zoom());
-                v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(p[0], a.dp(i.w > 1 && i.h > 1 ? 72 : 36)), null, null);
+                v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(p[0], a.dp(Widgets.live(i.key) ? (i.h > 1 ? 44 : 24) : i.w > 1 && i.h > 1 ? 72 : 36)), null, null);
                 v.setCompoundDrawablePadding(a.dp(4));
             }
             v.setPadding(a.dp(6), a.dp(8), a.dp(6), a.dp(8));
