@@ -498,6 +498,7 @@ public class MainActivity extends Activity {
         text("كلمة السر", 15, color(3));
         EditText p = field("كلمة سر الراوتر", api.pass);
         p.setInputType(129);
+        Eye.add(p);
         android.widget.CheckBox remember = new android.widget.CheckBox(this);
         remember.setText("احفظ كلمة المرور بالبصمة");
         remember.setTextColor(color(3));
@@ -894,7 +895,7 @@ public class MainActivity extends Activity {
             form.addView(name);
             EditText e = new EditText(this);
             e.setText(o.optString(k));
-            if (secret(k)) e.setInputType(129);
+            if (secret(k)) { e.setInputType(129); Eye.add(e); }
             choices(e, k);
             form.addView(e);
             keys.add(k);

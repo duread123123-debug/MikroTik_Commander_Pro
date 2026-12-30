@@ -63,6 +63,7 @@ public class RouterWatch extends JobService {
         u.setHint("مستخدم للقراءة فقط");
         p.setHint("كلمة المرور");
         p.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        Eye.add(p);
         box.addView(u);
         box.addView(p);
         new Sheet(a).setTitle("تنبيهات الراوتر").setView(box)

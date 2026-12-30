@@ -184,6 +184,7 @@ final class Plus {
         EditText pass = new EditText(a);
         pass.setHint("كلمة سر النسخة (اتركها فارغة إذا ماكو)");
         pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        Eye.add(pass);
         new Sheet(a).setTitle("⛔ استرجاع " + name)
             .setMessage("كل الإعدادات الحالية تنمسح وتحل محلها هذه النسخة، والإنترنت ينقطع لدقائق. استرجع فقط نسخة من هذا الراوتر نفسه.")
             .setView(pass).setNegativeButton("إلغاء", null)

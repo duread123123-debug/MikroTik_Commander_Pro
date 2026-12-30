@@ -137,7 +137,8 @@ final class Wifi {
         s.setHint("اسم الشبكة");
         s.setText(ssid);
         p.setHint("الرمز (8 أحرف أو أكثر)");
-        p.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        p.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        Eye.add(p);
         box.addView(s);
         box.addView(p);
         new Sheet(a).setTitle(title).setView(box).setNegativeButton("إلغاء", null)

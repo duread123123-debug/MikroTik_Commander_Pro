@@ -95,12 +95,68 @@ final class Nas {
         {"🌐 المنافذ المفتوحة", "netstat -tln", "الخدمات التي تستقبل اتصالات."},
         {"📜 رسائل النظام", "dmesg | tail -n 40", "أخطاء الأقراص والعتاد تظهر هنا."}};
 
+    /** هل حقول الاتصال مفتوحة للتعديل. */
+    private boolean editing;
+
     void screen() {
-        a.screen("🗄 NAS ASUSTOR", "إدارة AS5404T من الموبايل، على نفس الشبكة");
-        EditText ip = a.field("IP جهاز NAS", pref("ip", "192.168.0.81")), mac = a.field("MAC (لإيقاظه)", pref("mac", "")),
-            user = a.field("مستخدم SSH", pref("user", "root")), port = a.field("منفذ SSH", pref("port", "22")),
-            pass = a.field("كلمة مرور SSH", pw());
+        a.screen("🗄 NAS ASUSTOR", "إدارة AS5404T من الموبايل");
+        boolean ready = !editing && !pref("ip", "").isEmpty() && !pw().isEmpty();
+        Runnable keep = ready ? () -> { } : connection();
+        if (ready)
+            a.card("⚙ إعدادات الاتصال\n" + pref("user", "root") + " @ " + pref("ip", "") + " — اضغط للتعديل", a.color(3),
+                () -> { editing = true; a.refresh(); });
+
+        section("الطاقة");
+        a.tiles("⚡ إيقاظ", () -> { keep.run(); wakeChoice(); },
+            "🔁 إعادة تشغيل", () -> { keep.run(); power("إعادة تشغيل", "reboot"); });
+        a.button("إطفاء NAS", MainActivity.DANGER, () -> { keep.run(); power("إطفاء", "poweroff"); });
+
+        section("المراقبة");
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<Runnable> runs = new java.util.ArrayList<>();
+        names.add("📊 لوحة حية");
+        runs.add(() -> { keep.run(); a.open(this::dashboard); });
+        for (String[] c : CHECKS) {
+            // حاويات Docker لها شاشتها بقسم الأدوات
+            if (c[1].startsWith("docker")) continue;
+            names.add(c[0]);
+            runs.add(() -> { keep.run(); run(c[1], c[0], r -> a.message(c[0], c[2] + "\n\n" + r)); });
+        }
+        for (int i = 0; i + 1 < names.size(); i += 2) a.tiles(names.get(i), runs.get(i), names.get(i + 1), runs.get(i + 1));
+
+        section("الأدوات");
+        a.tiles("📁 الملفات", () -> { keep.run(); a.open(a.files::screen); }, "🐳 Docker", () -> { keep.run(); a.open(this::docker); });
+        a.tiles("📡 فحص الخدمات", () -> { keep.run(); scan(pref("ip", "")); }, "🖥 فتح ADM", () -> { keep.run(); adm(); });
+        a.button(Watch.enabled(a) ? "🔔 تنبيه توقف NAS: مفعّل" : "🔕 تنبيه توقف NAS: مطفأ", a.color(4), () -> {
+            keep.run();
+            if (!validIp(pref("ip", ""))) return;
+            Watch.toggle(a);
+            a.refresh();
+        });
+
+        section("أمر خاص");
+        EditText cmd = a.field("مثال: ls /volume1", "");
+        cmd.setTextDirection(View.TEXT_DIRECTION_LTR);
+        noAutofill(cmd);
+        a.button("تنفيذ الأمر", a.color(2), () -> {
+            keep.run();
+            String s = text(cmd);
+            if (!s.isEmpty()) confirm("تنفيذ على NAS:\n" + s, () -> ssh(s, "النتيجة"));
+        });
+    }
+
+    /** حقول الاتصال، كل حقل بعنوانه. ترجع دالة تحفظ المكتوب. */
+    private Runnable connection() {
+        section("الاتصال");
+        EditText ip = input("عنوان NAS (IP)", "192.168.0.81", pref("ip", "192.168.0.81"));
+        EditText user = input("اسم المستخدم", "admin أو root", pref("user", "root"));
+        EditText pass = input("كلمة المرور (نفس كلمة مرور ADM)", "اكتب كلمة المرور", pw());
         pass.setInputType(129);
+        Eye.add(pass);
+        EditText port = input("منفذ SSH", "22", pref("port", "22").matches("\\d+") ? pref("port", "22") : "22");
+        port.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        EditText mac = input("عنوان MAC (للإيقاظ فقط)", "AA:BB:CC:DD:EE:FF", pref("mac", ""));
+
         android.widget.CheckBox remember = new android.widget.CheckBox(a);
         remember.setText("تذكر كلمة المرور على هذا الموبايل");
         remember.setTextColor(a.color(3));
@@ -115,50 +171,61 @@ final class Nas {
         // إلغاء العلامة يمسح المحفوظة فوراً
         remember.setOnClickListener(v -> keep.run());
 
-        a.text("التشغيل", 18, a.color(3));
-        a.button("⚡ إيقاظ من الموبايل (Wake-on-LAN)", a.color(2), () -> { keep.run(); wake(text(mac), text(ip)); });
-        if (a.logged) {
-            a.button("⚡ إيقاظ عن طريق الراوتر", a.color(2), () -> {
-                keep.run();
-                if (validMac(text(mac))) a.execute("/tool wol mac=" + text(mac) + " interface=bridge", false);
+        a.button("حفظ واختبار الاتصال", a.color(2), () -> {
+            keep.run();
+            run("uptime", "اختبار الاتصال", r -> {
+                editing = false;
+                a.refresh();
+                a.message("✅ الاتصال ناجح", r);
             });
-            a.button("🔎 جلب MAC من الراوتر حسب IP", a.color(4), () -> { keep.run(); findMac(text(ip)); });
-            a.button("📌 تثبيت عنوان NAS بالراوتر", a.color(4), () -> {
+        });
+        if (a.logged) {
+            a.tiles("🔎 جلب MAC", () -> { keep.run(); findMac(text(ip)); }, "📌 تثبيت العنوان", () -> {
                 keep.run();
                 if (validMac(text(mac))) a.execute("/ip dhcp-server lease make-static [find where mac-address=" + text(mac).toUpperCase() + " dynamic=yes]", false);
             });
         }
+        return keep;
+    }
 
-        a.button(Watch.enabled(a) ? "🔔 تنبيه توقف NAS: مفعّل" : "🔕 تنبيه توقف NAS: مطفأ", a.color(4), () -> {
-            keep.run();
-            if (!validIp(text(ip))) return;
-            Watch.toggle(a);
-            a.refresh();
-        });
-        a.text("الوصول", 18, a.color(3));
-        a.button("📡 فحص خدمات NAS", a.color(2), () -> { keep.run(); scan(text(ip)); });
-        a.button("🖥 فتح ADM (HTTPS)", a.color(4), () -> { keep.run(); browse("https://", text(ip), ":8443/portal/"); });
-        a.button("🖥 فتح ADM (HTTP)", a.color(4), () -> { keep.run(); browse("http://", text(ip), ":8443"); });
+    private void section(String title) {
+        a.text(title, 18, a.color(2)).setPadding(a.dp(4), a.dp(18), a.dp(4), a.dp(6));
+    }
 
-        a.text("المراقبة عبر SSH", 18, a.color(3));
-        a.card("فعّل SSH من ADM: Services ثم Terminal. جرّب المستخدم root بكلمة مرور admin. بعض الأوامر قد لا تتوفر على إصدارك.", a.color(4), null);
-        a.button("📊 لوحة حية (حرارة ومساحة و RAID)", a.color(2), () -> { keep.run(); a.open(this::dashboard); });
-        a.button("🐳 تشغيل وإيقاف Docker", a.color(2), () -> { keep.run(); a.open(this::docker); });
-        a.button("📁 تصفح الملفات", a.color(2), () -> { keep.run(); a.open(a.files::screen); });
-        for (String[] c : CHECKS)
-            a.card(c[0] + "\n" + c[2], a.color(3), () -> { keep.run(); ssh(c[1], c[0]); });
+    private EditText input(String label, String hint, String value) {
+        a.text(label, 13, a.color(4));
+        EditText e = a.field(hint, value);
+        e.setTextDirection(View.TEXT_DIRECTION_LTR);
+        noAutofill(e);
+        return e;
+    }
 
-        a.text("أمر خاص", 18, a.color(3));
-        EditText cmd = a.field("ls /volume1", "");
-        cmd.setTextDirection(View.TEXT_DIRECTION_LTR);
-        a.button("تنفيذ الأمر", a.color(2), () -> {
-            keep.run();
-            String s = text(cmd);
-            if (!s.isEmpty()) confirm("تنفيذ على NAS:\n" + s, () -> ssh(s, "النتيجة"));
-        });
-        a.text("الطاقة", 18, a.color(3));
-        a.button("🔁 إعادة تشغيل NAS", MainActivity.WARN, () -> { keep.run(); confirm("إعادة تشغيل NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; reboot", "إعادة التشغيل")); });
-        a.button("📴 إطفاء NAS", MainActivity.DANGER, () -> { keep.run(); confirm("إطفاء NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; poweroff", "الإطفاء")); });
+    /** التعبئة التلقائية كانت تكتب بيانات خاطئة بالحقول. */
+    private static void noAutofill(EditText e) {
+        e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+    }
+
+    private void wakeChoice() {
+        String mac = pref("mac", "");
+        if (!a.logged) { wake(mac, pref("ip", "")); return; }
+        new Sheet(a).setTitle("إيقاظ NAS").setItems(new String[]{"من الموبايل (Wake-on-LAN)", "عن طريق الراوتر"}, (d, w) -> {
+            if (w == 0) wake(mac, pref("ip", ""));
+            else if (validMac(mac)) a.execute("/tool wol mac=" + mac + " interface=bridge", false);
+        }).show();
+    }
+
+    /** المستخدم غير root يحتاج sudo للإطفاء وإعادة التشغيل. */
+    private void power(String what, String command) {
+        String full = pref("user", "root").equals("root") ? "sync; " + command : "sudo -S -p '' sh -c 'sync; " + command + "'";
+        confirm(what + " NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh(full, what));
+    }
+
+    private void adm() {
+        String ip = pref("ip", "");
+        new Sheet(a).setTitle("فتح ADM").setItems(new String[]{"HTTPS (مشفر)", "HTTP"}, (d, w) -> {
+            if (w == 0) browse("https://", ip, ":8443/portal/");
+            else browse("http://", ip, ":8443");
+        }).show();
     }
 
     private void dashboard() {
