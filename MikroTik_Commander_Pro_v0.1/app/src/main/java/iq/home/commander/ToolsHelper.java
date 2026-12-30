@@ -23,9 +23,8 @@ final class ToolsHelper {
 
     static final Group[] GROUPS = {
     new Group("📶", "WiFi", "الشبكة اللاسلكية",
-        t("WiFi", "interface/wifi", "واجهات البث لكل تردد. منها تشغّل أو تطفي الشبكة وتشوف اسمها.",
+        t("WiFi", "interface/wifi", "واجهات البث لكل تردد. منها تشغّل أو تطفي الشبكة وتشوف اسمها. شبكة الضيوف تُضاف من «الواي فاي السهل».",
             c("تغيير اسم ورمز الواي فاي", "/interface wifi set [find where !master-interface] configuration.ssid=\"{اسم الشبكة}\" security.authentication-types=wpa2-psk,wpa3-psk security.passphrase=\"{الرمز 8 أحرف أو أكثر}\""),
-            c("إنشاء شبكة ضيوف", "/interface wifi add name=guest master-interface={الواجهة الرئيسية مثل wifi1} configuration.ssid=\"{اسم شبكة الضيوف}\" security.authentication-types=wpa2-psk security.passphrase=\"{رمز الضيوف}\" disabled=no"),
             r("فحص القنوات القريبة (يقطع الواي فاي لحظات)", "/interface wifi scan {الواجهة مثل wifi1} duration=5")),
         t("CAP", "interface/wifi/cap", "يجعل هذا الراوتر نقطة وصول يديرها راوتر آخر."),
         t("CAPsMAN", "interface/wifi/capsman", "إدارة مركزية لعدة نقاط وصول من هذا الراوتر."),
