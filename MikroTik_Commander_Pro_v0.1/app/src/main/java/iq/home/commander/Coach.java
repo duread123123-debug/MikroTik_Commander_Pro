@@ -32,20 +32,6 @@ final class Coach {
         "إعدادات سريعة|أهم الإعدادات بمكان واحد|افتح الأداة;اختر الإعداد;اقرأ التأكيد ووافق",
         "المظهر|تغيير الألوان والخط والإطار|افتح المظهر;اختر الثيم أو اللون;اضغط «معاينة»، أو «إرجاع الأصلي»"};
 
-    // الفكرة | الفائدة | أدوات بالترتيب مفصولة بـ ;
-    private static final String[] IDEAS = {
-        "أأمّن الراوتر من الصفر|حماية من الاختراق|فحص الشبكة;الوضع الآمن;إعدادات سريعة;تنبيهات الراوتر",
-        "النت بطيء|تعرف السبب وتعالجه|تشخيص الإنترنت;مراقبة حية;الأجهزة;مشاكل شائعة",
-        "أعرف منو على شبكتي|تطرد الغرباء|الأجهزة;الواي فاي السهل;تنبيهات الراوتر",
-        "وقت نوم للأطفال|النت يطفي بوقت محدد|الأجهزة;أدوات إضافية",
-        "أستقبل ضيوف|يستعملون النت بدون ما يشوفون أجهزتك|الواي فاي السهل",
-        "أدخل لبيتي من برّه|توصل للـ NAS وأنت بعيد|الوصول من الخارج;🗄 NAS",
-        "أجرّب تغيير بدون خوف|ترجع إذا خرب شي|الوضع الآمن;سجل التراجع",
-        "أحمي ملفاتي|تعرف منو يدخل ومتى يطفي الجهاز|المتصلون بالـ NAS;تنبيه توقف NAS",
-        "أراقب الصرف|تعرف وين تروح الباقة|الاستهلاك;مراقبة حية;أدوات إضافية",
-        "أسترجع إعداداتي|ترجع لحالة سابقة إذا تخرب|أدوات إضافية",
-        "أتعلم وأسوي أوامر|تفهم قبل لا تنفذ|دليل;مكتبة الأوامر;الطرفية;أوامري"};
-
     private static boolean read(SmartSearch.Item i) { return i.found.cmd.readOnly; }
 
     List<SmartSearch.Item> find(String q) {
@@ -93,29 +79,9 @@ final class Coach {
         a.button("افتح", a.color(2), () -> { if (i.dialog) i.open.run(); else a.open(i.open); });
     }
 
+    private Ideas ideas;
     void ideas() {
-        a.screen("💡 أفكار جاهزة", "اختر شتريد تسوي");
-        for (String e : IDEAS) {
-            String[] p = e.split("\\|");
-            a.card("💡 " + p[0] + "\n" + p[1], a.color(3), () -> a.open(() -> {
-                a.screen("💡 " + p[0], p[1]);
-                int n = 1;
-                List<SmartSearch.Item> all = a.smart.build();
-                for (String name : p[2].split(";"))
-                    for (SmartSearch.Item i : all)
-                        if (i.kind == 1 && i.title.contains(name)) { a.text("الخطوة " + n++, 16, a.color(3)); card(i); break; }
-            }));
-        }
-        a.button("📚 كل الأدوات والأوامر", a.color(2), () -> a.open(this::all));
-    }
-
-    private int page = 0;
-    private void all() {
-        List<SmartSearch.Item> l = a.smart.build();
-        int from = Math.min(page * 40, l.size() - 1);
-        a.screen("📚 كل الأدوات والأوامر", l.size() + " عنصر، صفحة " + (page + 1));
-        for (SmartSearch.Item i : l.subList(from, Math.min(from + 40, l.size()))) card(i);
-        if (from + 40 < l.size()) a.button("التالي", a.color(2), () -> { page++; a.refresh(); });
-        if (page > 0) a.button("السابق", a.color(4), () -> { page--; a.refresh(); });
+        if (ideas == null) ideas = new Ideas(a, this);
+        ideas.screen();
     }
 }
