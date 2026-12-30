@@ -63,7 +63,7 @@ final class NasFiles {
     }
 
     /** مكتبة SFTP تعامل * و ? كنمط، فنلغي ذلك حتى لا يتأثر أكثر من ملف. */
-    private static String q(String p) {
+    static String q(String p) {
         return p.replace("\\", "\\\\").replace("*", "\\*").replace("?", "\\?");
     }
 
@@ -88,6 +88,8 @@ final class NasFiles {
         a.tiles("⬆ للأعلى", () -> go(path.substring(0, Math.max(1, path.lastIndexOf('/')))), "🔄 تحديث", a::refresh);
         a.tiles("📤 رفع ملفات", this::pick, "📁 مجلد جديد", this::newFolder);
         a.button("↕ الترتيب: " + SORTS[sort], a.color(4), () -> { sort = (sort + 1) % SORTS.length; a.refresh(); });
+        Gallery gallery = new Gallery(a);
+        gallery.controls();
         EditText search = a.field("🔎 بحث بهذا المجلد", "");
         status = a.text("جارٍ التحميل...", 14, a.color(4));
         TextView note = status;
@@ -127,15 +129,22 @@ final class NasFiles {
             note.setText(list.isEmpty() ? "📭 المجلد فارغ" : list.size() + " عنصر — اضغط مطولاً على المجلد للخيارات");
             List<View> cards = new ArrayList<>();
             List<String> names = new ArrayList<>();
+            // المجلدات كأزرار بعرض الشاشة، والملفات كمصغرات تحتها
             for (Item it : list) {
+                if (!it.folder) continue;
                 String full = join(dir, it.name);
-                TextView c = a.card((it.folder ? "📁 " : icon(it.name) + " ") + it.name + "\n"
-                    + (it.folder ? "مجلد" : size(it.size)) + " • " + date(it.time), a.color(3),
-                    () -> { if (it.folder) go(full); else fileMenu(it, full); });
-                c.setOnLongClickListener(v -> { if (it.folder) folderMenu(it, full); else fileMenu(it, full); return true; });
+                TextView c = a.card("📁 " + it.name + "\nمجلد • " + date(it.time), a.color(3), () -> go(full));
+                c.setOnLongClickListener(v -> { folderMenu(it, full); return true; });
                 cards.add(c);
                 names.add(it.name.toLowerCase(Locale.ROOT));
             }
+            gallery.begin();
+            for (Item it : list) {
+                if (it.folder) continue;
+                String full = join(dir, it.name);
+                gallery.add(it.name, full, it.size, it.time, size(it.size) + " • " + date(it.time), () -> fileMenu(it, full));
+            }
+            gallery.apply();
             search.addTextChangedListener(new TextWatcher() {
                 public void beforeTextChanged(CharSequence s, int i, int c, int n) { }
                 public void onTextChanged(CharSequence s, int i, int b, int c) { }
@@ -143,6 +152,7 @@ final class NasFiles {
                     String want = s.toString().trim().toLowerCase(Locale.ROOT);
                     for (int i = 0; i < cards.size(); i++)
                         cards.get(i).setVisibility(names.get(i).contains(want) ? View.VISIBLE : View.GONE);
+                    gallery.filter(want);
                 }
             });
         });
