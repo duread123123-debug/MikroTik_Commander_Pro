@@ -30,9 +30,9 @@ public class MainActivity extends Activity {
     static final String[] THEME_NAMES = {"ليلي أزرق", "أسود AMOLED", "فاتح", "زمردي", "بنفسجي"};
     static final boolean[] DARK = {true, true, false, true, true};
     static final int[][] COLORS = {
-        {0xff040b1f, 0xff0e1c40, 0xff3b9dff, 0xffffffff, 0xff93a9d1},
+        {0xff0b0f19, 0xff161c2b, 0xff5b93ff, 0xfff4f6fb, 0xff9aa4b8},
         {0xff000000, 0xff121212, 0xff22d3ee, 0xffffffff, 0xff9ca3af},
-        {0xffeef4ff, 0xffffffff, 0xff1667e8, 0xff0f1b33, 0xff66779a},
+        {0xfff5f6fa, 0xffffffff, 0xff2f6bff, 0xff111827, 0xff6b7280},
         {0xff06140f, 0xff0f261d, 0xff34d399, 0xffecfdf5, 0xff8fb8a8},
         {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0}};
     static final int DANGER = 0xffef4444, WARN = 0xfff59e0b, OK = 0xff22c55e;
@@ -57,10 +57,19 @@ public class MainActivity extends Activity {
     final Widgets widgets = new Widgets(this);
     final Winbox winbox = new Winbox(this);
     private int tab;
+    private String lastTitle = "";
     SharedPreferences prefs;
     LinearLayout body;
     int theme, gen;
     boolean logged, backedUp;
+
+    /** خط النظام الكبير جداً يكسر التصميم، فنحده. حجم الخط يتغير من إعدادات التطبيق. */
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        android.content.res.Configuration c = new android.content.res.Configuration(base.getResources().getConfiguration());
+        c.fontScale = Math.min(c.fontScale, 1.1f);
+        super.attachBaseContext(base.createConfigurationContext(c));
+    }
 
     @Override
     public void onCreate(Bundle b) {
@@ -118,7 +127,7 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 23) getWindow().getDecorView().setSystemUiVisibility(DARK[theme] ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackground(Ui.gradient(color(0), DARK[theme] ? color(1) : 0xffdde9ff, 0));
+        page.setBackgroundColor(color(0));
         ScrollView s = new ScrollView(this);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
@@ -128,11 +137,16 @@ public class MainActivity extends Activity {
         page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
         if (logged) page.addView(navBar());
         setContentView(page);
-        TextView brand = text("MikroTik Commander Pro", 13, color(2));
-        brand.setCompoundDrawablesRelative(appLogo(dp(30)), null, null, null);
-        brand.setCompoundDrawablePadding(dp(8));
-        text(title.replace("◈ ", ""), 26, color(2)).setTypeface(null, 1);
-        if (!subtitle.isEmpty()) text(subtitle, 14, color(4));
+        TextView head = text(title.replace("◈ ", ""), 24, color(3));
+        head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
+        if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
+        // حركة دخول عند الانتقال لشاشة جديدة فقط
+        if (!title.equals(lastTitle)) {
+            body.setAlpha(0);
+            body.setTranslationY(dp(24));
+            body.animate().alpha(1).translationY(0).setDuration(220).start();
+        }
+        lastTitle = title;
     }
 
     private android.graphics.drawable.Drawable appLogo(int size) {
@@ -144,8 +158,9 @@ public class MainActivity extends Activity {
     private View navBar() {
         LinearLayout bar = new LinearLayout(this);
         bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        bar.setBackground(Ui.box(color(1), color(2) & 0x44ffffff, dp(18)));
-        String[] names = {"🏠\nالرئيسية", "🔲\nالأقسام", "📱\nالأجهزة", "⚙️\nالإعدادات"};
+        bar.setBackgroundColor(color(1));
+        bar.setPadding(dp(4), dp(8), dp(4), dp(8));
+        String[] names = {"الرئيسية", "الأقسام", "الأجهزة", "الإعدادات"}, icons = {"🏠", "🔲", "📱", "⚙"};
         Runnable[] to = {this::home, this::sections, extras::devices, this::settingsPage};
         for (int i = 0; i < names.length; i++) {
             Runnable target = to[i];
@@ -153,15 +168,16 @@ public class MainActivity extends Activity {
             TextView t = new TextView(this);
             t.setText(names[i]);
             t.setGravity(android.view.Gravity.CENTER);
-            t.setTextColor(color(3));
-            t.setTextSize(12 * zoom());
-            t.setPadding(0, dp(8), 0, dp(8));
-            t.setBackground(Ui.ripple(Ui.box(tab == i ? color(2) & 0x33ffffff : 0, 0, dp(14))));
+            t.setTextColor(tab == i ? color(2) : color(4));
+            t.setTextSize(11 * zoom());
+            t.setCompoundDrawablesWithIntrinsicBounds(null, Ui.badge(icons[i], dp(34)), null, null);
+            t.setPadding(0, dp(4), 0, dp(4));
+            t.setBackground(Ui.ripple(Ui.box(tab == i ? color(2) & 0x22ffffff : 0, 0, dp(20))));
             t.setOnClickListener(v -> {
                 tab = index;
                 stack.clear();
                 stack.add(this::home);
-                if (names[0].contentEquals(t.getText())) refresh(); else open(target);
+                if (index == 0) refresh(); else open(target);
             });
             bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -214,8 +230,10 @@ public class MainActivity extends Activity {
     TextView card(String s, int col, Runnable click) {
         TextView t = text(s, 15, col);
         boolean themed = col == color(2) || col == color(3) || col == color(4);
-        Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(46), click != null);
-        android.graphics.drawable.Drawable back = Ui.box(color(1), color(2) & 0x33ffffff, dp(18));
+        Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(40), click != null);
+        t.setTextSize(14 * zoom());
+        t.setElevation(DARK[theme] ? 0 : dp(2));
+        android.graphics.drawable.Drawable back = Ui.box(color(1), 0, dp(22));
         t.setBackground(click != null ? Ui.ripple(back) : back);
         t.setPadding(dp(14), dp(14), dp(14), dp(14));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
@@ -469,14 +487,16 @@ public class MainActivity extends Activity {
     }
 
     void home() {
-        screen("◈ لوحة التحكم", api.host);
+        screen("شبكتي", "");
         TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);
+        status.setBackground(Ui.ripple(Ui.gradient(0xff3b7bff, 0xff6d4aff, dp(26))));
+        status.setTextColor(0xffffffff);
         // اتجاه اليمين لليسار: المعالج يمين والذاكرة يسار
         LinearLayout gauges = new LinearLayout(this);
         gauges.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int style = pref("gauge");
         if (style == 1) gauges.setOrientation(LinearLayout.VERTICAL);
-        gauges.setBackground(Ui.box(color(1), color(2) & 0x33ffffff, dp(18)));
+        gauges.setBackground(Ui.box(color(1), 0, dp(26)));
         gauges.setPadding(dp(8), dp(8), dp(8), dp(4));
         int accent = DARK[theme] ? 0xff29c5ff : color(2);
         Gauge cpuGauge = new Gauge(this, "المعالج", "CPU", accent, color(3), color(4));
@@ -495,10 +515,10 @@ public class MainActivity extends Activity {
             long total = o.optLong("total-memory"), free = o.optLong("free-memory");
             int cpu = o.optInt("cpu-load"), mem = total > 0 ? (int) (100 * (total - free) / total) : 0;
             Ui.decorate(status, "🟢 " + o.optString("board-name") + " • RouterOS " + o.optString("version")
-                + "\nمتصل " + api.host, color(3), color(4), dp(46), false);
+                + "\nمتصل " + api.host, 0xffffffff, 0xddffffff, dp(40), false);
             cpuGauge.set(cpu);
             memGauge.set(mem);
-            Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(46), false);
+            Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(32), false);
         });
         arrange.show(homeLabels(), homeTargets());
         widgets.start();
