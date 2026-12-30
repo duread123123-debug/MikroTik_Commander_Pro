@@ -1,0 +1,267 @@
+package iq.home.commander;
+
+import android.app.AlertDialog;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** شاشة المظهر: الثيم وحجم ولون الخط وإطارات الأزرار وتمييزها. */
+final class Style {
+    private static final String[] MODES = {"مطفأ", "عادي", "متوهج", "متحرك (ألوان متغيرة)"};
+    private static final String[] BADGES = {"بدون", "⭐", "👑", "💎", "🔥", "❤️", "⚡", "✅", "📌", "🔒", "◆", "▲"};
+    private static final int[] NORMAL = {0xffffffff, 0xff111827, 0xff9ca3af, 0xffef4444, 0xfff97316, 0xfffacc15,
+        0xff22c55e, 0xff14b8a6, 0xff3b82f6, 0xff6366f1, 0xff8b5cf6, 0xffec4899};
+    private static final int[] NEON = {0xff00ffff, 0xff39ff14, 0xffff00ff, 0xffff3131, 0xffffff33, 0xff1f51ff,
+        0xffff6ec7, 0xffbf00ff, 0xffff9100, 0xff00ffa3, 0xff7df9ff, 0xffffd700};
+
+    private final MainActivity a;
+    Style(MainActivity a) { this.a = a; }
+
+    static String key(String label) { return Ui.split(label.split("\n")[0])[1]; }
+
+    private void put(String k, int v) { a.prefs.edit().putString(k, String.valueOf(v)).apply(); }
+
+    int fontPercent() {
+        int v = a.pref("fs");
+        // أول مرة: نأخذ الاختيار القديم (عادي، صغير، أصغر، كبير)
+        return v > 0 ? v : new int[]{100, 85, 75, 115}[a.pref("zoom") % 4];
+    }
+
+    private int borderColor() { int c = a.pref("bc"); return c != 0 ? c : a.color(2); }
+    private int borderWidth() { int w = a.pref("bw"); return w > 0 ? w : 2; }
+
+    // ───── رسم الإطار ─────
+    Drawable box(int fill, String key, int radius) {
+        String[] m = a.prefs.getString("mk:" + key, "").split("\t", -1);
+        int mark = 0;
+        try { if (!m[0].isEmpty()) mark = Integer.parseInt(m[0]); } catch (NumberFormatException ignored) { }
+        String badge = m.length > 1 ? m[1] : "";
+        int mode = a.pref("bm");
+        if (mode == 0 && mark == 0 && badge.isEmpty()) return Ui.box(fill, 0, radius);
+        return new Frame(fill, radius, mode, mark, badge);
+    }
+
+    private final class Frame extends Drawable {
+        private final int fill, radius, mode, mark;
+        private final String badge;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Runnable tick = this::invalidateSelf;
+
+        Frame(int fill, int radius, int mode, int mark, String badge) {
+            this.fill = fill; this.radius = radius; this.mode = mode; this.mark = mark; this.badge = badge;
+        }
+
+        @Override public void draw(Canvas c) {
+            float width = a.dp(borderWidth());
+            boolean glow = mode >= 2;
+            RectF r = new RectF(getBounds());
+            r.inset(width / 2 + (glow ? width : 0), width / 2 + (glow ? width : 0));
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(fill);
+            c.drawRoundRect(r, radius, radius, p);
+            int color = mark != 0 ? mark : mode == 3
+                ? Color.HSVToColor(new float[]{(SystemClock.uptimeMillis() / 20) % 360, 0.85f, 1f}) : borderColor();
+            if (mark != 0) {
+                p.setColor((mark & 0x00ffffff) | 0x26000000);
+                c.drawRoundRect(r, radius, radius, p);
+            }
+            if (mode > 0 || mark != 0) {
+                p.setStyle(Paint.Style.STROKE);
+                if (glow) for (int k = 3; k >= 1; k--) {
+                    p.setStrokeWidth(width + width * 2 * k / 3f);
+                    p.setColor((color & 0x00ffffff) | ((0x48 - k * 0x10) << 24));
+                    c.drawRoundRect(r, radius, radius, p);
+                }
+                p.setStrokeWidth(width);
+                p.setColor(color);
+                c.drawRoundRect(r, radius, radius, p);
+            }
+            if (!badge.isEmpty()) {
+                p.setStyle(Paint.Style.FILL);
+                p.setTextSize(a.dp(18));
+                p.setColor(mark != 0 ? mark : a.color(3));
+                p.setTextAlign(Paint.Align.LEFT);
+                c.drawText(badge, r.left + a.dp(10), r.top + a.dp(22), p);
+            }
+            if (mode == 3 && mark == 0) {
+                unscheduleSelf(tick);
+                scheduleSelf(tick, SystemClock.uptimeMillis() + 80);
+            }
+        }
+
+        @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), radius); }
+        @Override public void setAlpha(int alpha) { }
+        @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+
+    // ───── شاشة المظهر ─────
+    void screen() {
+        a.screen("🎨 المظهر", "كل تغيير يظهر مباشرة");
+        TextView sample = a.card("👁 معاينة\nهكذا يظهر الخط والإطار", a.color(3), null);
+        a.button(MainActivity.DARK[a.theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", a.color(2), a::toggleTheme);
+        a.button("🎭 الثيم: " + MainActivity.THEME_NAMES[a.theme], a.color(4), a::themes);
+
+        a.text("الخط", 18, a.color(3));
+        slider("حجم الخط", "%", 70, 150, fontPercent(), v -> put("fs", v),
+            v -> sample.setTextSize(14 * v / 100f));
+        String fontKey = MainActivity.DARK[a.theme] ? "fc1" : "fc0";
+        a.button("🖍 لون الخط (للوضع " + (MainActivity.DARK[a.theme] ? "الداكن" : "الفاتح") + ")", a.color(4),
+            () -> pick("لون الخط", a.color(3), c -> { put(fontKey, c); a.refresh(); }));
+
+        a.text("إطار الأزرار", 18, a.color(3));
+        a.button("✨ نوع الإطار: " + MODES[a.pref("bm") % 4], a.color(4), () ->
+            new AlertDialog.Builder(a).setTitle("نوع الإطار").setItems(MODES, (d, w) -> { setMode(w); a.refresh(); }).show());
+        a.button("🎨 لون الإطار", a.color(4), () -> pick("لون الإطار", borderColor(), c -> {
+            put("bc", c);
+            if (a.pref("bm") == 0 || a.pref("bm") == 3) setMode(1);
+            a.refresh();
+        }));
+        slider("سمك الإطار", "", 1, 6, borderWidth(), v -> put("bw", v), null);
+        a.button(a.pref("bm") == 0 ? "▶️ تشغيل الإطار" : "⏹ إيقاف الإطار", a.color(2), () -> {
+            setMode(a.pref("bm") == 0 ? Math.max(1, a.pref("bm-last")) : 0);
+            a.refresh();
+        });
+
+        a.text("التمييز", 18, a.color(3));
+        a.card("اضغط مطولاً على أي بطاقة لتمييزها. أزرار الرئيسية: حددها بضغطة مطولة ثم «تمييز المحدد»، أو من الزر أدناه.", a.color(4), null);
+        a.button("👑 تمييز أزرار الرئيسية", a.color(4), () -> {
+            String[] labels = a.homeLabels(), names = new String[labels.length];
+            for (int i = 0; i < names.length; i++) names[i] = key(labels[i]);
+            new AlertDialog.Builder(a).setTitle("اختر الزر").setItems(names, (d, w) -> mark(names[w])).show();
+        });
+        a.button("🧹 مسح كل التمييز", a.color(4), () -> a.arrange.confirm("تنمسح كل الألوان والعلامات المميزة.", () -> {
+            android.content.SharedPreferences.Editor e = a.prefs.edit();
+            for (String k : a.prefs.getAll().keySet()) if (k.startsWith("mk:")) e.remove(k);
+            e.apply();
+        }));
+        a.button("↺ إرجاع المظهر الأصلي", a.color(4), () -> a.arrange.confirm("يرجع حجم الخط ولونه والإطار للأصل. الثيم والتمييز يبقون.", () ->
+            a.prefs.edit().remove("fs").remove("zoom").remove("fc0").remove("fc1").remove("bm").remove("bc").remove("bw").apply()));
+    }
+
+    private void setMode(int m) {
+        if (m > 0) put("bm-last", m);
+        put("bm", m);
+    }
+
+    /** زر الرئيسية السريع: مطفأ ← عادي ← متوهج ← متحرك. */
+    void nextMode() {
+        int m = (a.pref("bm") + 1) % 4;
+        setMode(m);
+        Toast.makeText(a, "الإطار: " + MODES[m], Toast.LENGTH_SHORT).show();
+        a.refresh();
+    }
+
+    // ───── التمييز ─────
+    void mark(String key) {
+        String[] m = a.prefs.getString("mk:" + key, "").split("\t", -1);
+        String color = m[0], badge = m.length > 1 ? m[1] : "";
+        new AlertDialog.Builder(a).setTitle("تمييز: " + key)
+            .setItems(new String[]{"🎨 لون مميز للإطار والخلفية", "👑 علامة (تاج، نجمة...)", "🧹 إزالة التمييز"}, (d, w) -> {
+                if (w == 0) pick("لون التمييز", color.isEmpty() ? a.color(2) : Integer.parseInt(color),
+                    c -> saveMark(key, c == 0 ? "" : String.valueOf(c), badge));
+                else if (w == 1) new AlertDialog.Builder(a).setTitle("اختر العلامة")
+                    .setItems(BADGES, (x, i) -> saveMark(key, color, i == 0 ? "" : BADGES[i])).show();
+                else saveMark(key, "", "");
+            }).show();
+    }
+
+    private void saveMark(String key, String color, String badge) {
+        if (color.isEmpty() && badge.isEmpty()) a.prefs.edit().remove("mk:" + key).apply();
+        else a.prefs.edit().putString("mk:" + key, color + "\t" + badge).apply();
+        a.refresh();
+    }
+
+    // ───── أدوات الاختيار ─────
+    private interface Num { void on(int v); }
+
+    private void slider(String name, String unit, int min, int max, int now, Num save, Num live) {
+        TextView label = a.text(name + ": " + now + unit, 15, a.color(3));
+        SeekBar bar = new SeekBar(a);
+        bar.setMax(max - min);
+        bar.setProgress(now - min);
+        bar.setPadding(a.dp(16), a.dp(12), a.dp(16), a.dp(12));
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar s, int v, boolean user) {
+                label.setText(name + ": " + (v + min) + unit);
+                if (live != null) live.on(v + min);
+            }
+            public void onStartTrackingTouch(SeekBar s) { }
+            public void onStopTrackingTouch(SeekBar s) { save.on(s.getProgress() + min); a.refresh(); }
+        });
+        a.body.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** ألوان عادية ومتوهجة، أو أي لون بالمؤشرات. القيمة 0 تعني الافتراضي. */
+    private void pick(String title, int start, Num done) {
+        LinearLayout box = new LinearLayout(a);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(8));
+        View preview = new View(a);
+        box.addView(preview, new LinearLayout.LayoutParams(-1, a.dp(36)));
+        SeekBar[] rgb = new SeekBar[3];
+        int[] now = {start | 0xff000000};
+        Runnable show = () -> preview.setBackground(Ui.box(now[0], 0, a.dp(10)));
+        Num set = c -> {
+            now[0] = c;
+            rgb[0].setProgress(Color.red(c));
+            rgb[1].setProgress(Color.green(c));
+            rgb[2].setProgress(Color.blue(c));
+            show.run();
+        };
+        swatches(box, "ألوان عادية", NORMAL, set);
+        swatches(box, "ألوان متوهجة", NEON, set);
+        String[] names = {"أحمر", "أخضر", "أزرق"};
+        for (int i = 0; i < 3; i++) {
+            TextView t = new TextView(a);
+            t.setText(names[i]);
+            box.addView(t);
+            rgb[i] = new SeekBar(a);
+            rgb[i].setMax(255);
+            box.addView(rgb[i]);
+        }
+        set.on(now[0]);
+        for (SeekBar s : rgb) s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(SeekBar x, int v, boolean user) {
+                if (!user) return;
+                now[0] = Color.rgb(rgb[0].getProgress(), rgb[1].getProgress(), rgb[2].getProgress());
+                show.run();
+            }
+            public void onStartTrackingTouch(SeekBar x) { }
+            public void onStopTrackingTouch(SeekBar x) { }
+        });
+        ScrollView scroll = new ScrollView(a);
+        scroll.addView(box);
+        new AlertDialog.Builder(a).setTitle(title).setView(scroll)
+            .setPositiveButton("طبّق", (d, w) -> done.on(now[0]))
+            .setNegativeButton("إلغاء", null)
+            .setNeutralButton("الافتراضي", (d, w) -> done.on(0)).show();
+    }
+
+    private void swatches(LinearLayout box, String title, int[] colors, Num set) {
+        TextView t = new TextView(a);
+        t.setText(title);
+        box.addView(t);
+        LinearLayout row = null;
+        for (int i = 0; i < colors.length; i++) {
+            if (i % 6 == 0) { row = new LinearLayout(a); box.addView(row); }
+            int c = colors[i];
+            View v = new View(a);
+            v.setBackground(Ui.box(c, 0x88888888, a.dp(20)));
+            v.setOnClickListener(x -> set.on(c));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, a.dp(40), 1);
+            p.setMargins(a.dp(3), a.dp(3), a.dp(3), a.dp(3));
+            row.addView(v, p);
+        }
+    }
+}

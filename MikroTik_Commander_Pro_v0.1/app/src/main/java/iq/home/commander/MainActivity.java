@@ -27,14 +27,23 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     // الثيمات: الاسم، داكن، الخلفية، البطاقة، اللون الرئيسي، النص، النص الثانوي
-    static final String[] THEME_NAMES = {"ليلي أزرق", "أسود AMOLED", "فاتح", "زمردي", "بنفسجي"};
-    static final boolean[] DARK = {true, true, false, true, true};
+    static final String[] THEME_NAMES = {"ليلي أزرق", "أسود AMOLED", "فاتح", "زمردي", "بنفسجي",
+        "نيون سماوي", "أحمر ليلي", "ذهبي فاخر", "محيطي", "وردي فاتح", "كريمي فاتح", "أخضر فاتح"};
+    static final boolean[] DARK = {true, true, false, true, true,
+        true, true, true, true, false, false, false};
     static final int[][] COLORS = {
         {0xff0b0f19, 0xff161c2b, 0xff5b93ff, 0xfff4f6fb, 0xff9aa4b8},
         {0xff000000, 0xff121212, 0xff22d3ee, 0xffffffff, 0xff9ca3af},
         {0xfff5f6fa, 0xffffffff, 0xff2f6bff, 0xff111827, 0xff6b7280},
         {0xff06140f, 0xff0f261d, 0xff34d399, 0xffecfdf5, 0xff8fb8a8},
-        {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0}};
+        {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0},
+        {0xff05010f, 0xff0e0a24, 0xff00e5ff, 0xffeafcff, 0xff8aa6c1},
+        {0xff140709, 0xff261013, 0xffff5a67, 0xfffff1f2, 0xffc59da1},
+        {0xff0f0c05, 0xff1f1a0c, 0xffe6b422, 0xfffff8e1, 0xffbcae85},
+        {0xff04141f, 0xff0a2533, 0xff22b8cf, 0xffe6fbff, 0xff8db4c2},
+        {0xfffff5f8, 0xffffffff, 0xffdb2777, 0xff3b0a20, 0xff8a5a6d},
+        {0xfffaf6ec, 0xfffffdf7, 0xffb45309, 0xff2b2111, 0xff7c6f57},
+        {0xfff1faf4, 0xffffffff, 0xff15803d, 0xff0f2417, 0xff5b7364}};
     static final int DANGER = 0xffef4444, WARN = 0xfff59e0b, OK = 0xff22c55e;
 
     static final String[][] LABELS = {{"name", "الاسم"}, {"host-name", "اسم الجهاز"}, {"address", "العنوان"}, {"mac-address", "MAC"}, {"status", "الحالة"}, {"type", "النوع"}, {"running", "متصل"}, {"disabled", "معطّل"}, {"dynamic", "تلقائي"}, {"chain", "السلسلة"}, {"action", "الإجراء"}, {"protocol", "البروتوكول"}, {"dst-port", "منفذ الوجهة"}, {"src-address", "المصدر"}, {"dst-address", "الوجهة"}, {"gateway", "البوابة"}, {"interface", "الواجهة"}, {"servers", "الخوادم"}, {"cpu-load", "المعالج %"}, {"free-memory", "الذاكرة الفارغة"}, {"total-memory", "كل الذاكرة"}, {"uptime", "مدة التشغيل"}, {"version", "الإصدار"}, {"board-name", "الطراز"}, {"comment", "ملاحظة"}, {"time", "الوقت"}, {"message", "الحدث"}, {"size", "الحجم"}, {"ssid", "اسم الشبكة"}, {"port", "المنفذ"}, {"password", "كلمة المرور"}, {"dst-port", "منفذ الوجهة"}, {"mtu", "حجم الحزمة MTU"}, {"network", "الشبكة"}, {"max-limit", "أقصى سرعة"}, {"target", "الهدف"}, {"group", "المجموعة"}, {"bytes", "البيانات"}, {"configuration.ssid", "اسم الشبكة"}, {"security.passphrase", "رمز الواي فاي"}, {"invalid", "غير صالح"}, {"src-port", "بورت المصدر"}, {"packets", "الحزم"}, {"in-interface", "منفذ الدخول"}, {"out-interface", "منفذ الخروج"}, {"to-addresses", "يحول إلى"}, {"to-ports", "إلى البورت"}, {"server", "السيرفر"}, {"expires-after", "ينتهي بعد"}, {"last-seen", "آخر ظهور"}, {"active-address", "العنوان الحالي"}, {"actual-mtu", "MTU الفعلي"}, {"rx-byte", "المستلم"}, {"tx-byte", "المرسل"}, {"last-link-up-time", "آخر اتصال"}, {"link-downs", "مرات الانقطاع"}, {"dynamic-servers", "سيرفرات المزود"}, {"cache-size", "حجم الذاكرة"}, {"cache-used", "المستعمل"}, {"allow-remote-requests", "يجيب الأجهزة"}, {"address-pool", "مجموعة العناوين"}, {"lease-time", "مدة العنوان"}, {"ranges", "المدى"}, {"bridge", "الجسر"}, {"vlan-id", "رقم VLAN"}, {"speed", "السرعة"}, {"last-logged-in", "آخر دخول"}, {"date", "التاريخ"}, {"topics", "النوع"}, {"creation-time", "تاريخ الإنشاء"}, {"public-key", "المفتاح العام"}, {"listen-port", "منفذ الاستماع"}, {"allowed-address", "العناوين المسموحة"}, {"last-handshake", "آخر مصافحة"}, {"signal", "الإشارة"}, {"on-event", "ينفذ"}, {"next-run", "التشغيل القادم"}, {"interval", "التكرار"}, {"run-count", "مرات التشغيل"}};
@@ -56,6 +65,8 @@ public class MainActivity extends Activity {
     final Arrange arrange = new Arrange(this);
     final Widgets widgets = new Widgets(this);
     final Winbox winbox = new Winbox(this);
+    final Style look = new Style(this);
+    private ScrollView scroller;
     private int tab;
     private String lastTitle = "";
     SharedPreferences prefs;
@@ -114,7 +125,14 @@ public class MainActivity extends Activity {
     }
 
     // ───── عناصر الواجهة ─────
-    int color(int i) { return COLORS[theme][i]; }
+    int color(int i) {
+        // لون خط يختاره المستخدم، لكل من الفاتح والداكن
+        if (i == 3 && prefs != null) {
+            int c = pref(DARK[theme] ? "fc1" : "fc0");
+            if (c != 0) return c;
+        }
+        return COLORS[theme][i];
+    }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
     void open(Runnable screen) { stack.add(screen); screen.run(); }
@@ -122,6 +140,8 @@ public class MainActivity extends Activity {
 
     void screen(String title, String subtitle) {
         gen++;
+        // عند تحديث نفس الشاشة نبقى بنفس المكان
+        int keep = scroller != null && title.equals(lastTitle) ? scroller.getScrollY() : 0;
         getWindow().setStatusBarColor(color(0));
         getWindow().setNavigationBarColor(color(0));
         if (android.os.Build.VERSION.SDK_INT >= 23) getWindow().getDecorView().setSystemUiVisibility(DARK[theme] ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
@@ -129,6 +149,8 @@ public class MainActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setBackgroundColor(color(0));
         ScrollView s = new ScrollView(this);
+        scroller = s;
+        if (keep > 0) s.post(() -> s.scrollTo(0, keep));
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -184,9 +206,12 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    /** تبديل بين الوضع الداكن والفاتح. */
+    /** تبديل بين الوضع الداكن والفاتح، ويتذكر آخر ثيم لكل وضع. */
     void toggleTheme() {
-        theme = DARK[theme] ? 2 : 0;
+        boolean dark = !DARK[theme];
+        prefs.edit().putString("last" + (DARK[theme] ? 1 : 0), String.valueOf(theme)).apply();
+        int next = pref("last" + (dark ? 1 : 0));
+        theme = next >= 0 && next < COLORS.length && DARK[next] == dark ? next : dark ? 0 : 2;
         prefs.edit().putString("t", String.valueOf(theme)).apply();
         setTheme(DARK[theme] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         refresh();
@@ -200,8 +225,7 @@ public class MainActivity extends Activity {
         card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> { arrange.editor(homeLabels(), homeTargets()); widgets.start(); }));
         card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
         card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "قائمة", "مربعات"));
-        card("🔠 حجم الخط\nصغّر أو كبّر الكتابة", color(3), () -> choose("حجم الخط", "zoom", "عادي", "صغير", "أصغر", "كبير"));
-        card("🎨 ألوان أخرى\n" + THEME_NAMES[theme], color(3), this::themes);
+        card("🎨 المظهر\nالثيمات والخط والإطار والتمييز", color(3), () -> open(look::screen));
         card("🔄 تحديث النظام\nفحص إصدار RouterOS", color(3), () -> open(() -> explorer.menu("system/package")));
         card("⛔ إعادة التشغيل\nتشغيل الراوتر من جديد", DANGER, () -> execute("/system reboot", false));
         card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
@@ -233,13 +257,16 @@ public class MainActivity extends Activity {
         Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(40), click != null);
         t.setTextSize(14 * zoom());
         t.setElevation(DARK[theme] ? 0 : dp(2));
-        android.graphics.drawable.Drawable back = Ui.box(color(1), 0, dp(22));
+        android.graphics.drawable.Drawable back = look.box(color(1), Style.key(s), dp(22));
         t.setBackground(click != null ? Ui.ripple(back) : back);
         t.setPadding(dp(14), dp(14), dp(14), dp(14));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(5), 0, dp(5));
         t.setLayoutParams(p);
-        if (click != null) t.setOnClickListener(v -> click.run());
+        if (click != null) {
+            t.setOnClickListener(v -> click.run());
+            t.setOnLongClickListener(v -> { look.mark(Style.key(s)); return true; });
+        }
         return t;
     }
 
@@ -252,14 +279,15 @@ public class MainActivity extends Activity {
         boolean tile = Ui.split(s)[0] != null && fill != DANGER && fill != OK;
         if (tile) {
             Ui.decorate(b, s, color(3), color(4), dp(46), true);
-            b.setBackground(Ui.ripple(Ui.box(color(1), color(2) & 0x33ffffff, dp(18))));
+            b.setBackground(Ui.ripple(look.box(color(1), Style.key(s), dp(18))));
+            b.setOnLongClickListener(v -> { look.mark(Style.key(s)); return true; });
             b.setPadding(dp(14), dp(12), dp(14), dp(12));
         } else {
             b.setText(s);
             b.setTextSize(16 * zoom());
             boolean soft = fill == color(4);
             b.setTextColor(soft ? color(3) : 0xffffffff);
-            b.setBackground(Ui.ripple(soft ? Ui.box(color(1), color(4) & 0x66ffffff, dp(18))
+            b.setBackground(Ui.ripple(soft ? look.box(color(1), Style.key(s), dp(18))
                 : fill == color(2) ? Ui.gradient(0xff2f8bff, 0xff1259d6, dp(18)) : Ui.box(fill, 0, dp(18))));
         }
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
@@ -507,6 +535,7 @@ public class MainActivity extends Activity {
         body.addView(gauges, new LinearLayout.LayoutParams(-1, -2));
         TextView uptime = card("🕒 مدة التشغيل: …", color(3), null);
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
+        tiles("🎨 المظهر", () -> open(look::screen), "✨ الإطار", look::nextMode);
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
         insights.newDevices(fresh);
@@ -536,8 +565,10 @@ public class MainActivity extends Activity {
             btn.setText(i == 0 ? a : b);
             btn.setAllCaps(false);
             btn.setTextColor(color(3));
-            btn.setTextSize(16);
-            btn.setBackground(shape(color(1)));
+            btn.setTextSize(16 * zoom());
+            String key = Style.key(i == 0 ? a : b);
+            btn.setBackground(Ui.ripple(look.box(color(1), key, dp(14))));
+            btn.setOnLongClickListener(v -> { look.mark(key); return true; });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
             btn.setMinHeight(dp(76));
             p.setMargins(dp(4), dp(4), dp(4), dp(4));
@@ -551,9 +582,9 @@ public class MainActivity extends Activity {
         try { return Integer.parseInt(prefs.getString(key, "0")); } catch (NumberFormatException e) { return 0; }
     }
 
-    float zoom() { return new float[]{1f, 0.85f, 0.75f, 1.15f}[pref("zoom") % 4]; }
+    float zoom() { return look.fontPercent() / 100f; }
 
-    private String[] homeLabels() {
+    String[] homeLabels() {
         return new String[]{"🌐 الإنترنت\nحالة الاتصال", "🚀 السرعة الآن\nعلى منفذ المزود", "👥 المتصلون\nعدد الأجهزة", "🌡 الحرارة\nحرارة الراوتر", "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
     }
 

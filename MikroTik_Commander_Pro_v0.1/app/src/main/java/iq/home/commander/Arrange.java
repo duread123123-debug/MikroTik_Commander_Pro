@@ -128,6 +128,10 @@ final class Arrange {
         int hidden = 0;
         for (Item i : items) if (i.hidden) hidden++;
         a.text("اضغط مطولاً على زر: اسحبه لأي مكان، أو اسحب زواياه لتغيير حجمه. اضغطه مرة ثانية لإلغاء التحديد.", 12, a.color(4));
+        a.button("👑 تمييز المحدد", a.color(4), () -> {
+            if (selected != null) a.look.mark(selected);
+            else Toast.makeText(a, "حدد زراً أولاً بضغطة مطولة", Toast.LENGTH_SHORT).show();
+        });
         a.button("🙈 إخفاء المحدد", a.color(4), () -> hideSelected());
         if (hidden > 0) a.button("👁 إظهار المخفية (" + hidden + ")", a.color(4), this::unhide);
         a.button("↩️ تراجع عن آخر تغيير", a.color(4), this::undo);
@@ -204,7 +208,7 @@ final class Arrange {
         private final List<Item> items;
         private final List<Item> visible = new ArrayList<>();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int row = a.dp(118), gap = a.dp(4), corner = a.dp(30), slop;
+        private final int row = (int) (a.dp(118) * Math.max(1f, a.zoom())), gap = a.dp(4), corner = a.dp(30), slop;
         private float downX, downY;
         private int mode, startScroll; // 0 لا شيء، 1 نقل، 2 تكبير
         private boolean left, top, moved, cancelled;
@@ -263,7 +267,8 @@ final class Arrange {
                 v.setCompoundDrawablePadding(a.dp(4));
             }
             v.setPadding(a.dp(6), a.dp(8), a.dp(6), a.dp(8));
-            v.setBackground(Ui.ripple(Ui.box(a.color(1), i.key.equals(selected) ? a.color(2) : 0, a.dp(24))));
+            // إطار التحديد ترسمه dispatchDraw، وهنا إطار المستخدم وتمييزه
+            v.setBackground(Ui.ripple(a.look.box(a.color(1), i.key, a.dp(24))));
         }
 
         private int cell() { return Math.max(1, getWidth() / COLS); }
