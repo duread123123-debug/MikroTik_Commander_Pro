@@ -39,7 +39,7 @@ final class Arrange {
     }
 
     private static String key(String label) { return Ui.split(label.split("\n")[0])[1]; }
-    private String store() { return "board" + a.pref("layout"); }
+    private String store() { return "ui3board" + a.pref("layout"); }
 
     private List<Item> load() {
         List<Item> items = new ArrayList<>(), fresh = new ArrayList<>();
@@ -65,7 +65,7 @@ final class Arrange {
         // الأزرار الجديدة تنزل بالأسفل، وتبدأ من اليمين
         int bottom = 0;
         for (Item it : items) bottom = Math.max(bottom, it.y + it.h);
-        int w = a.pref("layout") == 1 ? 2 : COLS, n = 0;
+        int w = a.pref("layout") == 1 ? COLS : 2, n = 0;
         for (Item it : fresh) {
             it.w = w;
             it.h = 1;
@@ -204,7 +204,7 @@ final class Arrange {
         private final List<Item> items;
         private final List<Item> visible = new ArrayList<>();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int row = a.dp(92), gap = a.dp(4), corner = a.dp(30), slop;
+        private final int row = a.dp(118), gap = a.dp(4), corner = a.dp(30), slop;
         private float downX, downY;
         private int mode, startScroll; // 0 لا شيء، 1 نقل، 2 تكبير
         private boolean left, top, moved, cancelled;
@@ -245,15 +245,25 @@ final class Arrange {
                 v.setTextSize(14 * a.zoom());
             } else {
                 String[] p = Ui.split(i.label.split("\n")[0]);
-                v.setText(Widgets.live(i.key) ? p[1] + "\n" + value : p[1]);
+                String[] lines = label.split("\n");
+                String sec = lines.length > 1 && i.w > 1 ? lines[1] : "";
+                android.text.SpannableString st = new android.text.SpannableString(sec.isEmpty() ? p[1] : p[1] + "\n" + sec);
+                st.setSpan(new android.text.style.StyleSpan(1), 0, p[1].length(), 0);
+                if (!sec.isEmpty()) {
+                    st.setSpan(new android.text.style.ForegroundColorSpan(a.color(4)), p[1].length(), st.length(), 0);
+                    st.setSpan(new android.text.style.RelativeSizeSpan(0.82f), p[1].length(), st.length(), 0);
+                }
+                v.setText(st);
                 v.setTextColor(a.color(3));
+                v.setMaxLines(3);
+                v.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 v.setGravity(android.view.Gravity.CENTER);
                 v.setTextSize((i.w == 1 ? 11 : 14) * a.zoom());
-                v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(p[0], a.dp(Widgets.live(i.key) ? (i.h > 1 ? 44 : 24) : i.w > 1 && i.h > 1 ? 72 : 36)), null, null);
+                v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(p[0], a.dp(i.w > 1 && i.h > 1 ? 64 : 40)), null, null);
                 v.setCompoundDrawablePadding(a.dp(4));
             }
             v.setPadding(a.dp(6), a.dp(8), a.dp(6), a.dp(8));
-            v.setBackground(Ui.box(a.color(1), i.key.equals(selected) ? a.color(2) : a.color(2) & 0x33ffffff, a.dp(16)));
+            v.setBackground(Ui.ripple(Ui.box(a.color(1), i.key.equals(selected) ? a.color(2) : 0, a.dp(24))));
         }
 
         private int cell() { return Math.max(1, getWidth() / COLS); }
