@@ -95,7 +95,10 @@ final class Explorer {
         for (String p : table.split(";")) if (p.startsWith(name + "=")) return p.substring(name.length() + 1);
         return "";
     }
-    static String info(String name) { return look(INFO, name); }
+    static String info(String name) {
+        String d = look(INFO, name);
+        return d.isEmpty() ? Sections.name(name) : d;
+    }
     private static ToolsHelper.Tool known(String path) {
         for (ToolsHelper.Group g : ToolsHelper.GROUPS)
             for (ToolsHelper.Tool t : g.tools) if (t.path.equals(path)) return t;
@@ -245,6 +248,7 @@ final class Explorer {
     /** شاشة القائمة: الإعدادات، ثم الأقسام الفرعية، ثم أزرار الأوامر. */
     void menu(String path) {
         a.screen(path.isEmpty() ? "🗂 كل قوائم الراوتر" : "/" + path, path.isEmpty() ? "الأقسام المهمة أولاً" : about(path));
+        if (!path.isEmpty()) a.card(Sections.guide(path), a.color(3), null);
         inspect(path, r -> {
             JSONArray list = new JSONArray(r);
             java.util.List<String> dirs = new java.util.ArrayList<>(), cmds = new java.util.ArrayList<>();
