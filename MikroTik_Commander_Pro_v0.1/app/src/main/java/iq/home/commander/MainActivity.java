@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     final Guide guide = new Guide(this);
     final AiHelp ai = new AiHelp(this);
     final Coach coach = new Coach(this);
+    final Help help = new Help(this);
     final Nav nav = new Nav(this);
     final Backup backup = new Backup(this);
     final Problems problems = new Problems(this);
@@ -297,6 +298,8 @@ public class MainActivity extends Activity {
         TextView head = text(title.replace("◈ ", ""), 24, color(3));
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
         if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
+        LinearLayout here = body;
+        if (!title.startsWith("❓")) button("❓ اشرحلي هاي الشاشة", color(4), () -> help.explain(title, here));
         // حركة دخول عند الانتقال لشاشة جديدة فقط
         if (!title.equals(lastTitle)) {
             body.setAlpha(0);
