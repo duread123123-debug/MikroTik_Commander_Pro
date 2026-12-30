@@ -134,7 +134,27 @@ final class Explorer {
         fill.on("");
     }
 
+    /** أمرا عرض لكل أداة في الدليل. */
+    private void everyTool() {
+        a.screen("🗃 أوامر كل الأدوات", "اختر الأداة");
+        for (ToolsHelper.Group g : ToolsHelper.GROUPS) {
+            boolean titled = false;
+            for (ToolsHelper.Tool t : g.tools) {
+                if (t.path.isEmpty()) continue;
+                if (!titled) { a.text(g.icon + " " + g.name, 18, a.color(2)); titled = true; }
+                String base = "/" + t.path.replace('/', ' ') + " print";
+                a.card(t.name + "\n" + t.desc, a.color(3), () -> a.open(() -> {
+                    a.screen(t.name, t.desc);
+                    entry("عرض", base, "يعرض: " + t.desc);
+                    entry("عرض كل التفاصيل", base + " detail", "قد لا تدعمه بعض القوائم.");
+                    for (ToolsHelper.Cmd c : t.cmds) entry(c.title, c.script, t.desc);
+                }));
+            }
+        }
+    }
+
     private void sections() {
+        a.button("🗃 أوامر كل الأدوات", a.color(2), () -> a.open(this::everyTool));
         java.util.List<String> names = new java.util.ArrayList<>();
         java.util.List<Runnable> opens = new java.util.ArrayList<>();
         for (int i = 0; i < Pack.ALL.length; i++) {
@@ -183,6 +203,13 @@ final class Explorer {
             for (ToolsHelper.Tool t : g.tools)
                 for (ToolsHelper.Cmd c : t.cmds)
                     if (same(c.script, script)) return c.title + " — " + t.desc;
+        for (ToolsHelper.Group g : ToolsHelper.GROUPS)
+            for (ToolsHelper.Tool t : g.tools) {
+                if (t.path.isEmpty()) continue;
+                String base = "/" + t.path.replace('/', ' ') + " print";
+                if (script.equals(base)) return "يعرض: " + t.desc;
+                if (script.equals(base + " detail")) return "يعرض كل التفاصيل: " + t.desc;
+            }
         StringBuilder out = new StringBuilder();
         for (String part : script.split(";")) {
             String where = "", what = "";
