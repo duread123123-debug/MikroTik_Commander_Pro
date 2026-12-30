@@ -3,6 +3,9 @@ package iq.home.commander;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
@@ -19,7 +22,12 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.security.KeyStore;
 import java.security.MessageDigest;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 /** أدوات NAS من نوع ASUSTOR (مثل AS5404T): إيقاظ، فحص خدمات، وأوامر عبر SSH. */
 final class Nas {
@@ -31,6 +39,45 @@ final class Nas {
 
     private String pref(String k, String d) { return a.prefs.getString("nas-" + k, d); }
     private void save(String k, String v) { a.prefs.edit().putString("nas-" + k, v).apply(); }
+
+    /** كلمة مرور SSH: المكتوبة الآن، وإلا المحفوظة المشفرة. */
+    private String pw() {
+        if (!password.isEmpty()) return password;
+        String[] p = pref("secret", "").split(":");
+        if (p.length != 2) return "";
+        try {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, secretKey(), new GCMParameterSpec(128, Base64.decode(p[0], Base64.NO_WRAP)));
+            password = new String(c.doFinal(Base64.decode(p[1], Base64.NO_WRAP)), "UTF-8");
+        } catch (Exception e) {
+            a.prefs.edit().remove("nas-secret").apply();
+        }
+        return password;
+    }
+
+    /** تُحفظ مشفرة بمفتاح داخل Android Keystore. النص الفارغ يمسحها. */
+    private void store(String secret) {
+        if (secret.isEmpty()) { a.prefs.edit().remove("nas-secret").apply(); return; }
+        try {
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.ENCRYPT_MODE, secretKey());
+            save("secret", Base64.encodeToString(c.getIV(), Base64.NO_WRAP) + ":"
+                + Base64.encodeToString(c.doFinal(secret.getBytes("UTF-8")), Base64.NO_WRAP));
+        } catch (Exception e) {
+            a.message("تعذر حفظ كلمة المرور", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private SecretKey secretKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias("nas-auto")) return (SecretKey) ks.getKey("nas-auto", null);
+        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        g.init(new KeyGenParameterSpec.Builder("nas-auto", KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+        return g.generateKey();
+    }
 
     // الاسم، المنفذ
     private static final String[][] SERVICES = {{"واجهة ADM", "8443"}, {"مشاركة الملفات SMB", "445"}, {"SSH", "22"}, {"FTP", "21"}, {"NFS", "2049"}, {"Rsync", "873"}, {"WebDAV", "9800"}, {"خادم الويب", "80"}, {"iSCSI", "3260"}, {"Plex", "32400"}, {"Jellyfin", "8096"}};
@@ -52,17 +99,21 @@ final class Nas {
         a.screen("🗄 NAS ASUSTOR", "إدارة AS5404T من الموبايل، على نفس الشبكة");
         EditText ip = a.field("IP جهاز NAS", pref("ip", "192.168.0.81")), mac = a.field("MAC (لإيقاظه)", pref("mac", "")),
             user = a.field("مستخدم SSH", pref("user", "root")), port = a.field("منفذ SSH", pref("port", "22")),
-            pass = a.field("كلمة مرور SSH (لا تُحفظ)", password);
+            pass = a.field("كلمة مرور SSH", pw());
         pass.setInputType(129);
+        android.widget.CheckBox remember = new android.widget.CheckBox(a);
+        remember.setText("تذكر كلمة المرور على هذا الموبايل");
+        remember.setTextColor(a.color(3));
+        remember.setChecked(!"0".equals(pref("remember", "1")));
+        a.body.addView(remember);
         Runnable keep = () -> {
             save("ip", text(ip)); save("mac", text(mac)); save("user", text(user)); save("port", text(port));
             password = pass.getText().toString();
+            save("remember", remember.isChecked() ? "1" : "0");
+            store(remember.isChecked() ? password : "");
         };
-
-        if (Vault.available()) {
-            a.button("💾 حفظ كلمة المرور بالبصمة", a.color(4), () -> { keep.run(); a.vault.save("nas", password); });
-            if (a.vault.has("nas")) a.button("👆 جلب كلمة المرور بالبصمة", a.color(4), () -> a.vault.load("nas", s -> pass.setText(s)));
-        }
+        // إلغاء العلامة يمسح المحفوظة فوراً
+        remember.setOnClickListener(v -> keep.run());
 
         a.text("التشغيل", 18, a.color(3));
         a.button("⚡ إيقاظ من الموبايل (Wake-on-LAN)", a.color(2), () -> { keep.run(); wake(text(mac), text(ip)); });
@@ -107,7 +158,7 @@ final class Nas {
         });
         a.text("الطاقة", 18, a.color(3));
         a.button("🔁 إعادة تشغيل NAS", MainActivity.WARN, () -> { keep.run(); confirm("إعادة تشغيل NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; reboot", "إعادة التشغيل")); });
-        a.button("⏻ إطفاء NAS", MainActivity.DANGER, () -> { keep.run(); confirm("إطفاء NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; poweroff", "الإطفاء")); });
+        a.button("📴 إطفاء NAS", MainActivity.DANGER, () -> { keep.run(); confirm("إطفاء NAS؟ تأكد أنه لا يوجد نسخ ملفات جارٍ.", () -> ssh("sync; poweroff", "الإطفاء")); });
     }
 
     private void dashboard() {
@@ -253,11 +304,11 @@ final class Nas {
 
     com.jcraft.jsch.Session session() throws Exception {
         String ip = pref("ip", ""), key = pref("key:" + ip, "");
-        if (key.isEmpty() || password.isEmpty()) throw new Exception("اكتب كلمة مرور SSH وافتح \"نظرة عامة\" مرة حتى توافق على مفتاح الجهاز");
+        if (key.isEmpty() || pw().isEmpty()) throw new Exception("اكتب كلمة مرور SSH وافتح \"نظرة عامة\" مرة حتى توافق على مفتاح الجهاز");
         JSch jsch = new JSch();
         jsch.setHostKeyRepository(keys(key));
         com.jcraft.jsch.Session s = jsch.getSession(pref("user", "root"), ip, Integer.parseInt(pref("port", "22")));
-        s.setPassword(password);
+        s.setPassword(pw());
         s.setConfig("StrictHostKeyChecking", "yes");
         s.setConfig("PreferredAuthentications", "password,keyboard-interactive");
         return s;
@@ -270,7 +321,7 @@ final class Nas {
     private void run(String command, String title, MainActivity.Done done) {
         String ip = pref("ip", ""), user = pref("user", "root");
         if (!validIp(ip)) return;
-        if (password.isEmpty()) { a.message("تنبيه", "اكتب كلمة مرور SSH"); return; }
+        if (pw().isEmpty()) { a.message("تنبيه", "اكتب كلمة مرور SSH"); return; }
         int port;
         try { port = Integer.parseInt(pref("port", "22")); } catch (NumberFormatException e) { port = 22; }
         int p = port;
@@ -280,7 +331,7 @@ final class Nas {
             JSch jsch = new JSch();
             jsch.setHostKeyRepository(keys(pinned));
             Session session = jsch.getSession(user, ip, p);
-            session.setPassword(password);
+            session.setPassword(pw());
             session.setConfig("StrictHostKeyChecking", "yes");
             session.setConfig("PreferredAuthentications", "password,keyboard-interactive");
             try {

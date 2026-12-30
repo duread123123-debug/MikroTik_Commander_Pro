@@ -21,7 +21,7 @@ final class Backup {
 
     /** لا تُنقل: كلمات المرور المشفرة (مفتاحها يُمسح مع التطبيق)، القفل، وبصمات الثقة. */
     private static boolean skip(String key) {
-        return key.startsWith("v:") || key.equals("lock") || key.startsWith("pin:") || key.startsWith("rkey:") || key.startsWith("nas-key:");
+        return key.startsWith("v:") || key.equals("lock") || key.startsWith("pin:") || key.startsWith("rkey:") || key.startsWith("nas-key:") || key.equals("nas-secret");
     }
 
     void card() {
