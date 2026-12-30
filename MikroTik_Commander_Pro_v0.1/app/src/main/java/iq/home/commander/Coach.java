@@ -57,6 +57,9 @@ final class Coach {
 
     private void detail(SmartSearch.Item i) {
         a.screen("📘 " + i.title, "الفائدة والخطوات");
+        String topic = Explain.topic(i);
+        if (!topic.isEmpty()) a.card("📖 شلون يشتغل: " + topic, a.color(3), null);
+        a.text("▶️ التفعيل", 17, a.color(3));
         String[] known = null;
         if (i.kind == 1) for (String t : TOOLS) if (i.title.contains(t.split("\\|")[0])) known = t.split("\\|");
         if (known != null) {
@@ -77,6 +80,17 @@ final class Coach {
             steps("اضغط «افتح» جوه;شوف الإعدادات الحالية، واستعمل التصفية للبحث;للإضافة اضغط «➕»، وللتعديل اضغط على العنصر;اقرأ التأكيد قبل الموافقة، وتقدر ترجع من «سجل التراجع»");
         }
         a.button("افتح", a.color(2), () -> { if (i.dialog) i.open.run(); else a.open(i.open); });
+        a.text("⏹ الإيقاف أو التراجع", 17, a.color(3));
+        if (i.found == null) a.card(Explain.off(i), a.color(3), null);
+        else if (read(i)) a.card("أمر فحص، ما يغير شي فما يحتاج إيقاف. إذا بقى يراقب، ارجع من الشاشة.", a.color(3), null);
+        else {
+            String back = Explain.reverse(i.found.cmd.script);
+            if (back == null) a.card(Explain.offText(i.found.cmd.script), a.color(3), null);
+            else {
+                a.card("1. اضغط زر الإيقاف جوه.\n2. املأ نفس القيم إذا أكو.\n3. اقرأ التحذير ووافق.\n\n" + back, a.color(3), null);
+                a.button("⏹ إيقاف / عكس الأمر", a.color(4), () -> a.open(() -> a.command(new ToolsHelper.Cmd("عكس: " + i.found.cmd.title, back, false))));
+            }
+        }
     }
 
     private Ideas ideas;
