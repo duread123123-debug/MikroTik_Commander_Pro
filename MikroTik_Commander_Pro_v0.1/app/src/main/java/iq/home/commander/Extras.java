@@ -18,7 +18,14 @@ final class Extras {
     void devices() {
         a.screen("📱 الأجهزة", "اضغط على جهاز للتحكم به");
         a.button("🔄 تحديث", a.color(2), a::refresh);
+        EditText search = a.field("بحث بالاسم أو IP أو MAC", "");
         TextView wait = a.card("جارٍ القراءة...", a.color(4), null);
+        List<TextView> cards = new ArrayList<>();
+        a.watch(search, key -> {
+            for (TextView c : cards)
+                c.setVisibility(c.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(key)
+                    ? android.view.View.VISIBLE : android.view.View.GONE);
+        });
         a.task(() -> new JSONObject()
             .put("lease", new JSONArray(a.api.call("GET", "ip/dhcp-server/lease", null)))
             .put("filter", new JSONArray(a.api.call("GET", "ip/firewall/filter", null))).toString(), r -> {
@@ -32,8 +39,11 @@ final class Extras {
                 String mac = o.optString("mac-address"), ip = o.optString("address");
                 String name = o.optString("comment", o.optString("host-name", "جهاز غير معروف"));
                 boolean isBlocked = blocked.contains("app-block-" + mac), online = o.optString("status").equals("bound");
-                a.card((isBlocked ? "⛔ " : online ? "🟢 " : "⚪ ") + name + "\n" + ip + "  •  " + mac, a.color(3),
+                TextView c = a.card((isBlocked ? "⛔ " : online ? "🟢 " : "⚪ ") + name + "\n" + ip + "  •  " + mac, a.color(3),
                     () -> device(o.optString(".id"), name, ip, mac));
+                cards.add(c);
+                if (!c.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT)))
+                    c.setVisibility(android.view.View.GONE);
             }
         });
     }
