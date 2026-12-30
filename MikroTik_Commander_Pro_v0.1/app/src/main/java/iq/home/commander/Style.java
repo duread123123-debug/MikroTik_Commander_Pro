@@ -29,7 +29,8 @@ final class Style {
 
     static String key(String label) { return Ui.split(label.split("\n")[0])[1]; }
 
-    private void put(String k, int v) { a.prefs.edit().putString(k, String.valueOf(v)).apply(); }
+    /** كل تغيير بالمظهر يُسجل للتراجع. */
+    private void put(String k, int v) { a.undo.prefs("تغيير بالمظهر", () -> a.prefs.edit().putString(k, String.valueOf(v)).apply()); }
 
     int fontPercent() {
         int v = a.pref("fs");
@@ -181,7 +182,7 @@ final class Style {
         });
 
         a.text("التمييز", 18, a.color(3));
-        a.card("اضغط مطولاً على أي بطاقة لتمييزها. أزرار الرئيسية: حددها بضغطة مطولة ثم «تمييز المحدد»، أو من الزر أدناه.", a.color(4), null);
+        a.card("ضغطة مطولة على أي بطاقة تحددها، وتقدر تحدد أكثر من واحدة. استمر بالضغط أطول، أو اضغط «تمييز المحدد» بالأعلى، ليفتح مربع التمييز لكل المحدد.", a.color(4), null);
         a.button("👑 تمييز أزرار الرئيسية", a.color(4), () -> {
             String[] labels = a.homeLabels(), names = new String[labels.length];
             for (int i = 0; i < names.length; i++) names[i] = key(labels[i]);
@@ -197,8 +198,10 @@ final class Style {
     }
 
     private void setMode(int m) {
-        if (m > 0) put("bm-last", m);
-        put("bm", m);
+        a.undo.prefs("الإطار: " + MODES[m], () -> {
+            if (m > 0) put("bm-last", m);
+            put("bm", m);
+        });
     }
 
     /** زر الرئيسية السريع: مطفأ ← عادي ← متوهج ← متحرك. */
@@ -210,22 +213,35 @@ final class Style {
     }
 
     // ───── التمييز ─────
-    void mark(String key) {
-        String[] m = a.prefs.getString("mk:" + key, "").split("\t", -1);
+    void mark(String key) { mark(java.util.Collections.singletonList(key)); }
+
+    /** تمييز واحد يطبق على كل المحدد. */
+    void mark(java.util.List<String> keys) {
+        String key = keys.size() == 1 ? keys.get(0) : keys.size() + " عناصر محددة";
+        String[] m = a.prefs.getString("mk:" + keys.get(0), "").split("\t", -1);
         String color = m[0], badge = m.length > 1 ? m[1] : "";
         new Sheet(a).setTitle("تمييز: " + key)
             .setItems(new String[]{"🎨 لون مميز للإطار والخلفية", "👑 علامة (تاج، نجمة...)", "🧹 إزالة التمييز"}, (d, w) -> {
                 if (w == 0) pick("لون التمييز", color.isEmpty() ? a.color(2) : Integer.parseInt(color),
-                    c -> saveMark(key, c == 0 ? "" : String.valueOf(c), badge));
+                    c -> saveMark(keys, c == 0 ? "" : String.valueOf(c), keys.size() == 1 ? badge : null));
                 else if (w == 1) new Sheet(a).setTitle("اختر العلامة")
-                    .setItems(BADGES, (x, i) -> saveMark(key, color, i == 0 ? "" : BADGES[i])).show();
-                else saveMark(key, "", "");
+                    .setItems(BADGES, (x, i) -> saveMark(keys, keys.size() == 1 ? color : null, i == 0 ? "" : BADGES[i])).show();
+                else saveMark(keys, "", "");
             }).show();
     }
 
-    private void saveMark(String key, String color, String badge) {
-        if (color.isEmpty() && badge.isEmpty()) a.prefs.edit().remove("mk:" + key).apply();
-        else a.prefs.edit().putString("mk:" + key, color + "\t" + badge).apply();
+    /** null يعني: أبقِ لون أو علامة كل عنصر كما هي. */
+    private void saveMark(java.util.List<String> keys, String color, String badge) {
+        a.undo.prefs(keys.size() == 1 ? "تمييز: " + keys.get(0) : "تمييز " + keys.size() + " عناصر", () -> {
+            android.content.SharedPreferences.Editor e = a.prefs.edit();
+            for (String key : keys) {
+                String[] m = a.prefs.getString("mk:" + key, "").split("\t", -1);
+                String c = color != null ? color : m[0], b = badge != null ? badge : m.length > 1 ? m[1] : "";
+                if (c.isEmpty() && b.isEmpty()) e.remove("mk:" + key);
+                else e.putString("mk:" + key, c + "\t" + b);
+            }
+            e.apply();
+        });
         a.refresh();
     }
 

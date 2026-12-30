@@ -1,6 +1,5 @@
 package iq.home.commander;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -11,68 +10,123 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
-/** لوحة الرئيسية: ضغطة مطولة تحدد، سحب بكل الاتجاهات، تكبير من الزوايا، وتأكيد بعد رفع الإصبع. */
+/**
+ * لوحة الرئيسية: كل ما فيها يتحرك ويتغير حجمه.
+ * ضغطة مطولة تحدد (ويمكن تحديد أكثر من عنصر)، ضغطة أطول تفتح التمييز،
+ * سحب المحدد ينقله، وسحب زاويته يغير حجمه.
+ */
 final class Arrange {
-    private static final int COLS = 4;
+    /** الصف القديم مقسوم على U، حتى يتغير الارتفاع بخطوات صغيرة. */
+    private static final int COLS = 4, U = 3, MIN_H = 2, MAX_H = 6 * U;
+    /** المدة الإضافية بعد الضغطة المطولة حتى تُحسب «أطول». */
+    static final int LONGER = 700;
     private final MainActivity a;
     private String[] labels;
     private Runnable[] targets;
-    private String selected;
-    /** زر محدد يُسحب، فلا يعمل تقليب الصفحات. */
-    boolean busy() { return selected != null && board != null && board.isShown(); }
-    private final List<String> history = new ArrayList<>();
+    private final Set<String> selected = new LinkedHashSet<>();
+    private final List<Item> extras = new ArrayList<>();
     private final java.util.Map<String, String> values = new java.util.HashMap<>();
+    private List<Item> current = new ArrayList<>();
     private Board board;
     Arrange(MainActivity a) { this.a = a; }
 
+    /** عنصر محدد يُسحب، فلا يعمل تقليب الصفحات. */
+    boolean busy() { return !selected.isEmpty() && board != null && board.isShown(); }
+    int count() { return selected.size(); }
+    void clear() { selected.clear(); }
+
+    /** مفاتيح التمييز للعناصر المحددة. */
+    List<String> markKeys() {
+        List<String> keys = new ArrayList<>();
+        for (Item i : current) if (selected.contains(i.key)) keys.add(i.mark);
+        return keys;
+    }
+
     private static final class Item {
-        String key, label;
-        int index, x, y, w, h;
-        boolean hidden;
+        String key, mark, label;
+        int index = -1, x, y, w, h;
+        boolean hidden, custom;
+        View view;
     }
 
     private static String key(String label) { return Ui.split(label.split("\n")[0])[1]; }
-    private String store() { return "ui3board" + a.pref("layout"); }
+    private String store() { return "ui4board" + a.pref("layout"); }
+
+    /** تبدأ الرئيسية من جديد: تُنسى عناصر الرسم السابق. */
+    void reset() { extras.clear(); }
+
+    /** عنصر من الرئيسية غير الأزرار (حالة الراوتر، العدادات...) يدخل اللوحة ويتحرك مثلها. */
+    void extra(String key, String mark, View v, int w, int h) {
+        if (v.getParent() instanceof ViewGroup) ((ViewGroup) v.getParent()).removeView(v);
+        Item it = new Item();
+        it.key = key; it.mark = mark; it.label = key; it.view = v; it.custom = true; it.w = w; it.h = h;
+        extras.add(it);
+    }
 
     private List<Item> load() {
-        List<Item> items = new ArrayList<>(), fresh = new ArrayList<>();
-        String saved = a.prefs.getString(store(), "");
+        List<Item> items = new ArrayList<>(), top = new ArrayList<>(), fresh = new ArrayList<>(), all = new ArrayList<>(extras);
+        String saved = a.prefs.getString(store(), null);
+        int scale = 1;
+        if (saved == null) {
+            // ترتيب الإصدار السابق: نفس الأماكن، والارتفاع بالوحدة الجديدة
+            saved = a.prefs.getString("ui3board" + a.pref("layout"), "");
+            scale = U;
+        }
         for (int i = 0; i < labels.length; i++) {
             Item it = new Item();
             it.index = i;
             it.label = labels[i];
-            it.key = key(labels[i]);
+            it.key = it.mark = key(labels[i]);
+            all.add(it);
+        }
+        for (Item it : all) {
             boolean found = false;
             for (String line : saved.split("\n")) {
                 String[] p = line.split("\t");
                 if (p.length != 6 || !p[0].equals(it.key)) continue;
-                it.x = Integer.parseInt(p[1]);
-                it.y = Integer.parseInt(p[2]);
-                it.w = Integer.parseInt(p[3]);
-                it.h = Integer.parseInt(p[4]);
-                it.hidden = p[5].equals("1");
-                found = true;
+                try {
+                    it.x = Integer.parseInt(p[1]);
+                    it.y = Integer.parseInt(p[2]) * scale;
+                    it.w = Integer.parseInt(p[3]);
+                    it.h = Integer.parseInt(p[4]) * scale;
+                    it.hidden = p[5].equals("1");
+                    found = true;
+                } catch (NumberFormatException ignored) { }
             }
-            (found ? items : fresh).add(it);
+            (found ? items : it.custom ? top : fresh).add(it);
         }
+        // عناصر أعلى الرئيسية تبقى بالأعلى وتبدأ من اليمين، وما حُفظ سابقاً ينزل تحتها
+        int cx = COLS, cy = 0, tall = 0;
+        for (Item it : top) {
+            if (cx - it.w < 0) { cy += tall; cx = COLS; tall = 0; }
+            it.x = cx - it.w;
+            it.y = cy;
+            cx -= it.w;
+            tall = Math.max(tall, it.h);
+        }
+        int shift = cy + tall, bottom = shift;
+        for (Item it : items) {
+            it.y += shift;
+            bottom = Math.max(bottom, it.y + it.h);
+        }
+        items.addAll(0, top);
         // الأزرار الجديدة تنزل بالأسفل، وتبدأ من اليمين
-        int bottom = 0;
-        for (Item it : items) bottom = Math.max(bottom, it.y + it.h);
         int w = a.pref("layout") == 1 ? COLS : 2, n = 0;
         for (Item it : fresh) {
             it.w = w;
-            it.h = 1;
+            it.h = U;
             it.x = COLS - w - (n % (COLS / w)) * w;
-            it.y = bottom + n / (COLS / w);
+            it.y = bottom + n / (COLS / w) * U;
             n++;
             items.add(it);
         }
@@ -87,21 +141,21 @@ final class Arrange {
         return s.toString();
     }
 
-    private void commit(String before, List<Item> items) {
-        history.add(store() + "\f" + before);
-        a.prefs.edit().putString(store(), encode(items)).apply();
+    /** الحفظ يمر من سجل التراجع، فيرجع الترتيب السابق بضغطة. */
+    private void commit(String what, List<Item> items) {
+        a.undo.prefs(what, () -> a.prefs.edit().putString(store(), encode(items)).apply());
     }
 
     private static boolean overlap(Item p, Item q) {
         return p.x < q.x + q.w && q.x < p.x + p.w && p.y < q.y + q.h && q.y < p.y + p.h;
     }
 
-    /** الزر المحرك يبقى بمكانه، وما تحته ينزل. ثم تُحذف الأسطر الفارغة. */
-    private static void settle(List<Item> items, Item moved) {
+    /** العناصر المحركة تبقى بمكانها، وما تحتها ينزل. ثم تُحذف الأسطر الفارغة. */
+    private static void settle(List<Item> items, List<Item> moved) {
         List<Item> placed = new ArrayList<>(), rest = new ArrayList<>();
-        for (Item i : items) if (!i.hidden && i != moved) rest.add(i);
+        for (Item i : items) if (!i.hidden && !moved.contains(i)) rest.add(i);
         Collections.sort(rest, (p, q) -> p.y != q.y ? p.y - q.y : q.x - p.x);
-        if (moved != null) placed.add(moved);
+        for (Item i : moved) if (!i.hidden) placed.add(i);
         for (Item i : rest) {
             boolean clash = true;
             while (clash) {
@@ -110,7 +164,7 @@ final class Arrange {
             }
             placed.add(i);
         }
-        for (int row = 0, max = 200; row < max; row++) {
+        for (int row = 0, max = 900; row < max; row++) {
             boolean used = false, below = false;
             for (Item i : placed) {
                 if (i.y <= row && row < i.y + i.h) used = true;
@@ -125,23 +179,25 @@ final class Arrange {
         labels = l;
         targets = t;
         List<Item> items = load();
+        current = items;
+        // ما اختفى من اللوحة لا يبقى محدداً
+        Set<String> keys = new java.util.HashSet<>();
+        for (Item i : items) if (!i.hidden) keys.add(i.key);
+        selected.retainAll(keys);
         board = new Board(a, items);
         a.body.addView(board, new LinearLayout.LayoutParams(-1, -2));
         int hidden = 0;
         for (Item i : items) if (i.hidden) hidden++;
-        a.text("اضغط مطولاً على زر: اسحبه لأي مكان، أو اسحب زواياه لتغيير حجمه. اضغطه مرة ثانية لإلغاء التحديد.", 12, a.color(4));
-        a.button("👑 تمييز المحدد", a.color(4), () -> {
-            if (selected != null) a.look.mark(selected);
-            else Toast.makeText(a, "حدد زراً أولاً بضغطة مطولة", Toast.LENGTH_SHORT).show();
-        });
-        a.button("🙈 إخفاء المحدد", a.color(4), () -> hideSelected());
+        a.text("ضغطة مطولة تحدد أي عنصر، وكرّرها أو المس غيره لتحديد أكثر من واحد. اسحب المحدد لنقله، واسحب زاويته لتغيير حجمه. استمر بالضغط أطول ليفتح «تمييز المحدد».", 12, a.color(4));
+        a.button("👑 تمييز المحدد", a.color(4), a::markSelected);
+        a.button("🙈 إخفاء المحدد", a.color(4), this::hideSelected);
         if (hidden > 0) a.button("👁 إظهار المخفية (" + hidden + ")", a.color(4), this::unhide);
-        a.button("↩️ تراجع عن آخر تغيير", a.color(4), this::undo);
-        a.button("↺ إرجاع الترتيب الأصلي", a.color(4), () -> confirm("يرجع كل الأزرار لمكانها وحجمها الأصلي ويظهر المخفية.", () -> {
-            history.add(store() + "\f" + a.prefs.getString(store(), ""));
-            a.prefs.edit().remove(store()).apply();
-            selected = null;
+        a.button("↩️ تراجع عن آخر تغيير", a.color(4), a.undo::askLast);
+        a.button("↺ إرجاع الترتيب الأصلي", a.color(4), () -> confirm("يرجع كل شيء بالرئيسية لمكانه وحجمه الأصلي ويظهر المخفي.", () -> {
+            a.prefs.edit().putString(store(), "").apply();
+            selected.clear();
         }));
+        a.selChanged();
     }
 
     /** يحدث قيمة مربع حي بدون إعادة بناء الشاشة. */
@@ -150,25 +206,15 @@ final class Arrange {
         if (board != null) board.restyle(k);
     }
 
-    void editor(String[] l, Runnable[] t) {
-        a.screen("تخصيص الرئيسية", "اضغط مطولاً ثم اسحب");
-        show(l, t);
-    }
-
     private void hideSelected() {
+        if (selected.isEmpty()) { Toast.makeText(a, "حدد عنصراً أولاً بضغطة مطولة", Toast.LENGTH_SHORT).show(); return; }
         List<Item> items = load();
-        String before = encode(items);
-        for (Item i : items)
-            if (i.key.equals(selected)) {
-                confirm("يختفي زر «" + i.key + "» من الرئيسية.", () -> {
-                    i.hidden = true;
-                    settle(items, null);
-                    commit(before, items);
-                    selected = null;
-                });
-                return;
-            }
-        Toast.makeText(a, "حدد زراً أولاً بضغطة مطولة", Toast.LENGTH_SHORT).show();
+        confirm(selected.size() == 1 ? "يختفي «" + selected.iterator().next() + "» من الرئيسية." : "تختفي " + selected.size() + " عناصر من الرئيسية.", () -> {
+            for (Item i : items) if (selected.contains(i.key)) i.hidden = true;
+            settle(items, new ArrayList<>());
+            a.prefs.edit().putString(store(), encode(items)).apply();
+            selected.clear();
+        });
     }
 
     private void unhide() {
@@ -176,31 +222,23 @@ final class Arrange {
         for (Item i : items) if (i.hidden) off.add(i);
         String[] names = new String[off.size()];
         for (int n = 0; n < names.length; n++) names[n] = off.get(n).key;
-        new Sheet(a).setTitle("اختر زراً لإظهاره").setItems(names, (d, w) -> {
-            String before = encode(items);
+        new Sheet(a).setTitle("اختر عنصراً لإظهاره").setItems(names, (d, w) -> {
             Item i = off.get(w);
             int bottom = 0;
             for (Item x : items) if (!x.hidden) bottom = Math.max(bottom, x.y + x.h);
             i.hidden = false;
             i.y = bottom;
-            commit(before, items);
+            commit("إظهار «" + i.key + "»", items);
             a.refresh();
         }).show();
     }
 
-    private void undo() {
-        if (history.isEmpty()) { Toast.makeText(a, "لا يوجد تغيير للتراجع عنه", Toast.LENGTH_SHORT).show(); return; }
-        String[] p = history.remove(history.size() - 1).split("\f", 2);
-        a.prefs.edit().putString(p[0], p[1]).apply();
-        a.refresh();
-    }
-
-    /** رسالة تشرح التغيير، ولا يُطبق إلا بالموافقة. */
+    /** رسالة تشرح التغيير، ولا يُطبق إلا بالموافقة. يُسجل للتراجع. */
     void confirm(String why, Runnable yes) {
         new Sheet(a).setTitle("تأكيد التغيير").setMessage(why)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("طبّق", (d, w) -> {
-                yes.run();
+                a.undo.prefs(why, yes);
                 a.refresh();
                 Toast.makeText(a, "تم تطبيق التغيير ✅", Toast.LENGTH_SHORT).show();
             }).show();
@@ -209,15 +247,14 @@ final class Arrange {
     private final class Board extends ViewGroup {
         private final List<Item> items;
         private final List<Item> visible = new ArrayList<>();
+        private final List<Item> group = new ArrayList<>();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int row = (int) (a.dp(118) * Math.max(1f, a.zoom())), gap = a.look.spread() > 0 ? a.dp(1) : a.dp(4), corner = a.dp(30), slop;
+        private final int unit = (int) (a.dp(118) * Math.max(1f, a.zoom())) / U, gap = a.look.spread() > 0 ? a.dp(1) : a.dp(4), corner = a.dp(30), slop;
         private float downX, downY;
-        private int mode, startScroll; // 0 لا شيء، 1 نقل، 2 تكبير
-        private boolean left, top, moved, cancelled;
-        private Item active;
-        private int ox, oy, ow, oh;
-        private String before;
-        private Runnable press;
+        private int mode, startScroll; // 0 لا شيء، 1 نقل، 2 تغيير حجم
+        private boolean left, top, moved, cancelled, fresh, held;
+        private int[][] from = new int[0][];
+        private Runnable press, longer;
 
         Board(Context c, List<Item> items) {
             super(c);
@@ -228,25 +265,27 @@ final class Arrange {
             for (Item i : items) {
                 if (i.hidden) continue;
                 visible.add(i);
-                TextView v = new TextView(c);
-                style(v, i);
-                v.setOnTouchListener((view, e) -> touch(view, i, e));
-                v.setOnClickListener(view -> { a.picked = i.key; a.open(targets[i.index]); }); // لقارئ الشاشة
-                a.highlight(v, i.key);
-                v.setActivated(i.key.equals(selected));
-                addView(v);
+                if (!i.custom) {
+                    TextView v = new TextView(c);
+                    i.view = v;
+                    style(v, i);
+                    v.setOnClickListener(view -> { a.picked = i.key; a.open(targets[i.index]); }); // لقارئ الشاشة
+                    a.highlight(v, i.key);
+                }
+                i.view.setOnTouchListener((view, e) -> touch(view, i, e));
+                addView(i.view);
             }
         }
 
         void restyle(String k) {
-            for (int n = 0; n < visible.size(); n++)
-                if (visible.get(n).key.equals(k)) style((TextView) getChildAt(n), visible.get(n));
+            for (Item i : visible) if (!i.custom && i.key.equals(k)) style((TextView) i.view, i);
         }
 
         private void style(TextView v, Item i) {
             String value = values.containsKey(i.key) ? values.get(i.key) : "…";
             String label = Widgets.live(i.key) ? i.label.split("\n")[0] + "\n" + value : i.label;
-            boolean wide = i.w >= 3 && i.h == 1;
+            boolean wide = i.w >= 3 && i.h <= U;
+            v.setCompoundDrawablesRelative(null, null, null, null);
             if (wide) {
                 Ui.decorate(v, label, a.color(3), a.color(4), a.dp(44), true);
                 v.setTextSize(14 * a.zoom());
@@ -266,13 +305,14 @@ final class Arrange {
                 v.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 v.setGravity(android.view.Gravity.CENTER);
                 v.setTextSize((i.w == 1 ? 11 : 14) * a.zoom());
-                v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(p[0], a.dp(i.w > 1 && i.h > 1 ? 64 : 40)), null, null);
+                // الأيقونة تختفي إذا صار الزر أقصر من أن يحملها مع الاسم
+                v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, i.h < U ? null : Ui.badge(p[0], a.dp(i.w > 1 && i.h > U ? 64 : 40)), null, null);
                 v.setCompoundDrawablePadding(a.dp(4));
             }
             int in = a.look.spread();
             v.setPadding(a.dp(6) + in, a.dp(8) + in / 2, a.dp(6) + in, a.dp(8) + in / 2);
             // إطار التحديد ترسمه dispatchDraw، وهنا إطار المستخدم وتمييزه
-            v.setBackground(Ui.ripple(a.look.box(a.color(1), i.key, a.dp(24))));
+            v.setBackground(Ui.ripple(a.look.box(a.color(1), i.mark, a.dp(24))));
         }
 
         private int cell() { return Math.max(1, getWidth() / COLS); }
@@ -280,31 +320,29 @@ final class Arrange {
         @Override
         protected void onMeasure(int ws, int hs) {
             int width = MeasureSpec.getSize(ws), cw = width / COLS, bottom = 0;
-            for (int n = 0; n < visible.size(); n++) {
-                Item i = visible.get(n);
+            for (Item i : visible) {
                 bottom = Math.max(bottom, i.y + i.h);
-                getChildAt(n).measure(MeasureSpec.makeMeasureSpec(i.w * cw - gap * 2, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(i.h * row - gap * 2, MeasureSpec.EXACTLY));
+                i.view.measure(MeasureSpec.makeMeasureSpec(Math.max(0, i.w * cw - gap * 2), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(Math.max(0, i.h * unit - gap * 2), MeasureSpec.EXACTLY));
             }
-            setMeasuredDimension(width, (bottom + (mode != 0 ? 1 : 0)) * row);
+            setMeasuredDimension(width, (bottom + (mode != 0 ? U : 0)) * unit);
         }
 
         @Override
         protected void onLayout(boolean changed, int l, int t, int r, int b) {
             int cw = (r - l) / COLS;
-            for (int n = 0; n < visible.size(); n++) {
-                Item i = visible.get(n);
-                View v = getChildAt(n);
-                v.layout(i.x * cw + gap, i.y * row + gap, i.x * cw + gap + v.getMeasuredWidth(), i.y * row + gap + v.getMeasuredHeight());
+            for (Item i : visible) {
+                View v = i.view;
+                v.layout(i.x * cw + gap, i.y * unit + gap, i.x * cw + gap + v.getMeasuredWidth(), i.y * unit + gap + v.getMeasuredHeight());
             }
         }
 
         @Override
         protected void dispatchDraw(Canvas c) {
             super.dispatchDraw(c);
-            for (int n = 0; n < visible.size(); n++) {
-                if (!visible.get(n).key.equals(selected)) continue;
-                View v = getChildAt(n);
+            for (Item i : visible) {
+                if (!selected.contains(i.key)) continue;
+                View v = i.view;
                 float x = v.getLeft() + v.getTranslationX(), y = v.getTop() + v.getTranslationY();
                 paint.setColor(a.color(2));
                 paint.setStyle(Paint.Style.STROKE);
@@ -316,22 +354,40 @@ final class Arrange {
             }
         }
 
-        private void begin(View v, Item i, float x, float y) {
-            active = i;
-            ox = i.x; oy = i.y; ow = i.w; oh = i.h;
-            before = encode(items);
-            // الزاوية: ثلث الزر على الأكثر، حتى يبقى الوسط للنقل
+        /** يبدأ نقل أو تغيير حجم كل المحدد معاً. */
+        private void begin(View v, float x, float y) {
+            group.clear();
+            for (Item i : visible) if (selected.contains(i.key)) group.add(i);
+            from = new int[group.size()][];
+            for (int n = 0; n < from.length; n++) {
+                Item g = group.get(n);
+                from[n] = new int[]{g.x, g.y, g.w, g.h};
+                g.view.bringToFront();
+            }
+            // الزاوية: ثلث العنصر على الأكثر، حتى يبقى الوسط للنقل
             float cx = Math.min(corner, v.getWidth() / 3f), cy = Math.min(corner, v.getHeight() / 3f);
             left = x < cx;
             top = y < cy;
             mode = (left || x > v.getWidth() - cx) && (top || y > v.getHeight() - cy) ? 2 : 1;
             ViewParent p = getParent();
             if (p != null) p.requestDisallowInterceptTouchEvent(true);
-            v.bringToFront();
-            // ترتيب الأبناء يطابق ترتيب visible
-            visible.remove(i);
-            visible.add(i);
             requestLayout();
+        }
+
+        private void putBack() {
+            for (int n = 0; n < from.length; n++) {
+                Item g = group.get(n);
+                g.x = from[n][0]; g.y = from[n][1]; g.w = from[n][2]; g.h = from[n][3];
+                if (!g.custom) style((TextView) g.view, g);
+            }
+        }
+
+        private boolean changed() {
+            for (int n = 0; n < from.length; n++) {
+                Item g = group.get(n);
+                if (g.x != from[n][0] || g.y != from[n][1] || g.w != from[n][2] || g.h != from[n][3]) return true;
+            }
+            return false;
         }
 
         private ScrollView scroller() {
@@ -345,18 +401,30 @@ final class Arrange {
                 case MotionEvent.ACTION_DOWN:
                     downX = e.getRawX();
                     downY = e.getRawY();
-                    moved = cancelled = false;
+                    moved = cancelled = fresh = held = false;
                     mode = 0;
                     startScroll = s == null ? 0 : s.getScrollY();
-                    float x = e.getX(), y = e.getY();
-                    if (i.key.equals(selected)) begin(v, i, x, y);
-                    else {
+                    // الضغطة الأطول: يبقى الإصبع ثابتاً بعد التحديد، فيفتح مربع التمييز
+                    longer = () -> {
+                        if (mode == 0 || moved) return;
+                        held = true;
+                        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                        mode = 0;
+                        requestLayout();
+                        a.markSelected();
+                    };
+                    if (selected.contains(i.key)) {
+                        begin(v, e.getX(), e.getY());
+                        v.postDelayed(longer, ViewConfiguration.getLongPressTimeout() + LONGER);
+                    } else {
                         press = () -> {
-                            selected = i.key;
+                            selected.add(i.key);
+                            fresh = true;
                             v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                            for (int n = 0; n < getChildCount(); n++) style((TextView) getChildAt(n), visible.get(n));
-                            begin(v, i, v.getWidth() / 2f, v.getHeight() / 2f);
+                            a.selChanged();
+                            begin(v, v.getWidth() / 2f, v.getHeight() / 2f);
                             invalidate();
+                            v.postDelayed(longer, LONGER);
                         };
                         v.postDelayed(press, ViewConfiguration.getLongPressTimeout());
                     }
@@ -365,7 +433,9 @@ final class Arrange {
                     float dx = e.getRawX() - downX, dy = e.getRawY() - downY;
                     if (!moved && Math.hypot(dx, dy) <= slop) return true;
                     moved = true;
-                    if (mode == 0) { v.removeCallbacks(press); return true; }
+                    v.removeCallbacks(press);
+                    v.removeCallbacks(longer);
+                    if (mode == 0) return true;
                     if (s != null) {
                         int[] at = new int[2];
                         s.getLocationOnScreen(at);
@@ -373,20 +443,29 @@ final class Arrange {
                         else if (e.getRawY() < at[1] + a.dp(60)) s.scrollBy(0, -a.dp(10));
                         dy += s.getScrollY() - startScroll;
                     }
-                    int cols = Math.round(dx / cell()), rows = Math.round(dy / row);
+                    int cols = Math.round(dx / cell()), rows = Math.round(dy / unit);
                     if (mode == 1) {
-                        active.x = Math.max(0, Math.min(COLS - ow, ox + cols));
-                        active.y = Math.max(0, oy + rows);
-                    } else {
+                        // المجموعة تتحرك كقطعة واحدة ولا يخرج أي عنصر منها عن اللوحة
+                        for (int[] f : from) {
+                            cols = Math.max(-f[0], Math.min(COLS - f[2] - f[0], cols));
+                            rows = Math.max(-f[1], rows);
+                        }
+                        for (int n = 0; n < from.length; n++) {
+                            group.get(n).x = from[n][0] + cols;
+                            group.get(n).y = from[n][1] + rows;
+                        }
+                    } else for (int n = 0; n < from.length; n++) {
+                        Item g = group.get(n);
+                        int ox = from[n][0], oy = from[n][1], ow = from[n][2], oh = from[n][3];
                         if (left) {
-                            active.x = Math.max(0, Math.min(ox + ow - 1, ox + cols));
-                            active.w = ox + ow - active.x;
-                        } else active.w = Math.max(1, Math.min(COLS - ox, ow + cols));
+                            g.x = Math.max(0, Math.min(ox + ow - 1, ox + cols));
+                            g.w = ox + ow - g.x;
+                        } else g.w = Math.max(1, Math.min(COLS - ox, ow + cols));
                         if (top) {
-                            active.y = Math.max(0, Math.max(oy + oh - 4, Math.min(oy + oh - 1, oy + rows)));
-                            active.h = oy + oh - active.y;
-                        } else active.h = Math.max(1, Math.min(4, oh + rows));
-                        style((TextView) v, active);
+                            g.y = Math.max(0, Math.max(oy + oh - MAX_H, Math.min(oy + oh - MIN_H, oy + rows)));
+                            g.h = oy + oh - g.y;
+                        } else g.h = Math.max(MIN_H, Math.min(MAX_H, oh + rows));
+                        if (!g.custom) style((TextView) g.view, g);
                     }
                     requestLayout();
                     invalidate();
@@ -396,19 +475,23 @@ final class Arrange {
                     // fall through
                 case MotionEvent.ACTION_UP:
                     v.removeCallbacks(press);
-                    boolean changed = mode != 0 && (active.x != ox || active.y != oy || active.w != ow || active.h != oh);
-                    if (mode == 0 && !moved && !cancelled) {
-                        if (selected == null) v.performClick();
-                        else { selected = null; a.refresh(); }
-                    } else if (mode == 1 && !moved && !cancelled && v.isActivated()) {
-                        selected = null;
-                        a.refresh();
+                    v.removeCallbacks(longer);
+                    boolean changed = mode != 0 && changed();
+                    if (held) {
+                        // فُتح مربع التمييز، فلا نقل ولا إلغاء تحديد
+                    } else if (mode == 0 && !moved && !cancelled) {
+                        // لمسة عادية: تفتح الزر، أو تضيفه للتحديد إذا كان هناك تحديد
+                        if (selected.isEmpty()) v.performClick();
+                        else { selected.add(i.key); a.selChanged(); }
+                    } else if (mode != 0 && !moved && !cancelled && !fresh) {
+                        // لمسة على عنصر محدد تلغي تحديده
+                        selected.remove(i.key);
+                        a.selChanged();
                     } else if (changed && !cancelled) ask();
-                    else if (changed) a.refresh();
-                    // أول رفع بعد الضغطة المطولة يبقي التحديد، واللمسة التالية تلغيه
-                    v.setActivated(i.key.equals(selected));
+                    else if (changed) { putBack(); }
                     mode = 0;
                     requestLayout();
+                    invalidate();
                     return true;
                 default:
                     return true;
@@ -416,12 +499,13 @@ final class Arrange {
         }
 
         private void ask() {
-            settle(items, active);
+            settle(items, group);
             requestLayout();
-            String snapshot = before;
-            new Sheet(a).setTitle("تأكيد التغيير")
-                .setMessage("«" + active.key + "»: المكان والحجم الجديد (" + active.w + "×" + active.h + "). تثبته؟")
-                .setPositiveButton("طبّق", (d, w) -> { commit(snapshot, items); a.refresh(); })
+            Item one = group.get(0);
+            String what = group.size() == 1 ? "«" + one.key + "»: المكان والحجم الجديد (" + one.w + "×" + one.h + ")"
+                : "المكان والحجم الجديد لـ " + group.size() + " عناصر";
+            new Sheet(a).setTitle("تأكيد التغيير").setMessage(what + ". تثبته؟\nتقدر ترجعه بعدين من «تراجع».")
+                .setPositiveButton("طبّق", (d, w) -> { commit(what, items); a.refresh(); })
                 .setNegativeButton("إلغاء", (d, w) -> a.refresh())
                 .setOnCancelListener(d -> a.refresh())
                 .show();

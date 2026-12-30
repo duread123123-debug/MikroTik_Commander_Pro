@@ -67,9 +67,15 @@ public class MainActivity extends Activity {
     final Winbox winbox = new Winbox(this);
     final Style look = new Style(this);
     final Plus plus = new Plus(this);
+    final SmartSearch smart = new SmartSearch(this);
     final Nav nav = new Nav(this);
     final Backup backup = new Backup(this);
     final Problems problems = new Problems(this);
+    final Undo undo = new Undo(this);
+    /** البطاقات المحددة بالضغطة المطولة في الشاشة الحالية. */
+    final java.util.Set<String> sel = new java.util.LinkedHashSet<>();
+    private LinearLayout selBar;
+    private TextView selCount;
     private Sheet.Swipe swipe;
     private ScrollView scroller;
     int tab;
@@ -140,6 +146,7 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (plus.locked) { moveTaskToBack(true); return; }
+        if (!sel.isEmpty() || arrange.count() > 0) { clearSelection(); return; }
         if (stack.size() > 1) back();
         else super.onBackPressed();
     }
@@ -195,6 +202,8 @@ public class MainActivity extends Activity {
         }
         picked = null;
         lastTitle = null;
+        sel.clear();
+        arrange.clear();
         stack.add(screen);
         shown = screen;
         screen.run();
@@ -218,6 +227,8 @@ public class MainActivity extends Activity {
     private void back() {
         places.remove(shown);
         marks.remove(shown);
+        sel.clear();
+        arrange.clear();
         stack.remove(stack.size() - 1);
         if (stack.size() == 1) tab = 0;
         lastTitle = null;
@@ -275,6 +286,8 @@ public class MainActivity extends Activity {
             arrow.setOnClickListener(v -> onBackPressed());
             page.addView(arrow, new LinearLayout.LayoutParams(-1, -2));
         }
+        selectionBar(page);
+        undo.attach(page);
         if (logged) nav.attach(page, s);
         else page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
@@ -299,12 +312,104 @@ public class MainActivity extends Activity {
     /** تبديل بين الوضع الداكن والفاتح، ويتذكر آخر ثيم لكل وضع. */
     void toggleTheme() {
         boolean dark = !DARK[theme];
-        prefs.edit().putString("last" + (DARK[theme] ? 1 : 0), String.valueOf(theme)).apply();
-        int next = pref("last" + (dark ? 1 : 0));
-        theme = next >= 0 && next < COLORS.length && DARK[next] == dark ? next : dark ? 0 : 2;
-        prefs.edit().putString("t", String.valueOf(theme)).apply();
-        setTheme(DARK[theme] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        int now = theme, next = pref("last" + (dark ? 1 : 0));
+        int to = next >= 0 && next < COLORS.length && DARK[next] == dark ? next : dark ? 0 : 2;
+        undo.prefs(dark ? "الوضع الداكن" : "الوضع الفاتح", () -> prefs.edit().putString("last" + (DARK[now] ? 1 : 0), String.valueOf(now)).putString("t", String.valueOf(to)).apply());
+        reloadTheme();
         refresh();
+    }
+
+    /** بعد أي تغيير أو تراجع بالثيم. */
+    void reloadTheme() {
+        int t = pref("t");
+        theme = t >= 0 && t < COLORS.length ? t : 0;
+        setTheme(DARK[theme] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+    }
+
+    // ───── التحديد بالضغطة المطولة ─────
+    /** شريط يظهر أعلى الشاشة ما دام هناك شيء محدد. */
+    private void selectionBar(LinearLayout page) {
+        selBar = new LinearLayout(this);
+        selBar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        String[] names = {"", "✖ إلغاء التحديد"};
+        for (int i = 0; i < 2; i++) {
+            TextView t = new TextView(this);
+            t.setText(names[i]);
+            t.setTextSize(14 * zoom());
+            t.setTextColor(0xffffffff);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setPadding(dp(10), dp(10), dp(10), dp(10));
+            t.setBackground(Ui.ripple(Ui.box(i == 0 ? 0xff1259d6 : 0xff64748b, 0, dp(14))));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, i == 0 ? 3 : 2);
+            p.setMargins(dp(4), 0, dp(4), 0);
+            selBar.addView(t, p);
+            if (i == 0) { selCount = t; t.setOnClickListener(v -> markSelected()); }
+            else t.setOnClickListener(v -> clearSelection());
+        }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.setMargins(dp(12), dp(4), dp(12), dp(4));
+        page.addView(selBar, p);
+        selChanged();
+    }
+
+    void selChanged() {
+        if (selBar == null) return;
+        int n = sel.size() + arrange.count();
+        selBar.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
+        selCount.setText("👑 تمييز المحدد (" + n + ")");
+    }
+
+    void clearSelection() {
+        sel.clear();
+        arrange.clear();
+        refresh();
+    }
+
+    /** مربع التمييز لكل المحدد مرة واحدة. */
+    void markSelected() {
+        List<String> keys = new ArrayList<>(sel);
+        for (String k : arrange.markKeys()) if (!keys.contains(k)) keys.add(k);
+        if (keys.isEmpty()) Toast.makeText(this, "حدد عنصراً أولاً بضغطة مطولة", Toast.LENGTH_SHORT).show();
+        else look.mark(keys);
+    }
+
+    /** إطار التحديد، أو إطار آخر شيء دخلت عليه. */
+    private void outline(View v, String key) {
+        if (sel.contains(key)) {
+            GradientDrawable d = new GradientDrawable();
+            d.setStroke(dp(3), color(2));
+            d.setColor((color(2) & 0x00ffffff) | 0x22000000);
+            d.setCornerRadius(dp(22));
+            v.setForeground(d);
+        } else {
+            v.setForeground(null);
+            highlight(v, key);
+        }
+    }
+
+    /** ما دام هناك تحديد، اللمسة تضيف البطاقة للتحديد أو تخرجها منه بدل فتحها. */
+    private boolean tapSelects(View v, String key) {
+        if (sel.isEmpty()) return false;
+        if (!sel.remove(key)) sel.add(key);
+        outline(v, key);
+        selChanged();
+        return true;
+    }
+
+    /** ضغطة مطولة تحدد البطاقة، وإذا بقي الإصبع أطول يفتح مربع التمييز للمحدد. */
+    private void selectable(View v, String key) {
+        outline(v, key);
+        v.setOnLongClickListener(x -> {
+            sel.add(key);
+            outline(v, key);
+            selChanged();
+            v.postDelayed(() -> {
+                if (!v.isPressed() || !v.isAttachedToWindow() || !sel.contains(key)) return;
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                markSelected();
+            }, Arrange.LONGER);
+            return true;
+        });
     }
 
     void sections() { winbox.sections(); }
@@ -316,11 +421,11 @@ public class MainActivity extends Activity {
         card("🎨 المظهر\nالثيمات والخط والإطار والتمييز", color(3), () -> open(look::screen));
         card("🧭 القائمة السفلية\nالإطار والألوان والمكان والترتيب", color(3), () -> open(nav::screen));
         text("الرئيسية والمؤشرات", 17, color(2));
-        card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> { arrange.editor(homeLabels(), homeTargets()); widgets.start(); }));
+        card("🧲 تخصيص الرئيسية\nحدد بضغطة مطولة ثم انقل وكبّر وصغّر وأخفِ", color(3), () -> open(this::home));
         card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "مربعات", "قائمة"));
         card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
-        card("📏 حجم المؤشرات\nكبير أو وسط أو صغير", color(3), () -> choose("حجم المؤشرات", "gsize", "كبير", "وسط", "صغير"));
         text("الراوتر", 17, color(2));
+        card("↩️ سجل التراجع\nإرجاع آخر الأوامر والتغييرات", color(3), () -> open(undo::screen));
         card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
         card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
         card("🔄 تحديث النظام\nفحص إصدار RouterOS", color(3), () -> open(() -> explorer.menu("system/package")));
@@ -367,11 +472,9 @@ public class MainActivity extends Activity {
         int side = -look.spread() / 2, gap = look.spread() > 0 ? 0 : dp(5);
         p.setMargins(side, gap, side, gap);
         t.setLayoutParams(p);
-        if (click != null) {
-            t.setOnClickListener(v -> { picked = Style.key(s); click.run(); });
-            highlight(t, Style.key(s));
-            t.setOnLongClickListener(v -> { look.mark(Style.key(s)); return true; });
-        }
+        String key = Style.key(s);
+        t.setOnClickListener(v -> { if (tapSelects(t, key)) return; if (click != null) { picked = key; click.run(); } });
+        selectable(t, key);
         return t;
     }
 
@@ -385,7 +488,6 @@ public class MainActivity extends Activity {
         if (tile) {
             Ui.decorate(b, s, color(3), color(4), dp(46), true);
             b.setBackground(Ui.ripple(look.box(color(1), Style.key(s), dp(18))));
-            b.setOnLongClickListener(v -> { look.mark(Style.key(s)); return true; });
             int pad = dp(12) + look.spread();
             b.setPadding(pad, pad, pad, pad);
         } else {
@@ -399,8 +501,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(5), 0, dp(5));
         b.setLayoutParams(p);
-        b.setOnClickListener(v -> { picked = Style.key(s); r.run(); });
-        highlight(b, Style.key(s));
+        // أزرار التنفيذ الملونة لا تدخل التحديد، حتى تبقى تعمل دائماً
+        boolean pick = tile || fill == color(4);
+        b.setOnClickListener(v -> { if (pick && tapSelects(b, Style.key(s))) return; picked = Style.key(s); r.run(); });
+        if (pick) selectable(b, Style.key(s));
+        else highlight(b, Style.key(s));
         body.addView(b);
         return b;
     }
@@ -513,7 +618,7 @@ public class MainActivity extends Activity {
             .setMessage(what + note + "\n\n⚠️ تعطيل الواجهة أو القاعدة التي تتصل من خلالها يقطع اتصالك.")
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("نفّذ", (d, w) -> {
-                backedRequest(method, path, json, done);
+                backedRequest(what, method, path, json, done);
             }).show();
     }
 
@@ -541,21 +646,36 @@ public class MainActivity extends Activity {
                 message("النتيجة", out.trim().isEmpty() ? "تم ✅" : out);
             };
             if (readOnly) request("POST", "execute", json, show);
-            else backedRequest("POST", "execute", json, show);
+            else backedRequest(why(script), "POST", "execute", json, show);
         } catch (Exception e) {
             message("خطأ", String.valueOf(e.getMessage()));
         }
     }
 
-    private void backedRequest(String method, String path, String json, Done done) {
-        if (backedUp) { request(method, path, json, done); return; }
+    /** اسم الأمر كما يظهر بسجل التراجع. */
+    private String why(String script) {
+        String w = Explorer.explain(script).split("\n")[0].trim();
+        return w.isEmpty() ? script : w;
+    }
+
+    /** ينفذ التغيير ويسجل ما تغير على الراوتر حتى يمكن التراجع عنه. */
+    void tracked(String what, String method, String path, String json, Done done) {
+        Undo.Plan p = undo.plan(method, path, json);
+        if (p == null) { request(method, path, json, done); return; }
+        task(() -> { undo.snapshot(p.menus, p.before); return ""; },
+            x -> request(method, path, json, r -> { undo.finish(p, what); done.run(r); }),
+            error -> request(method, path, json, done));
+    }
+
+    private void backedRequest(String what, String method, String path, String json, Done done) {
+        if (backedUp) { tracked(what, method, path, json, done); return; }
         String key = "slot:" + api.host;
         int slot = pref(key) % 3 + 1;
         String name = "app-backup-" + slot;
         request("POST", "system/backup/save", "{\"name\":\"" + name + "\"}", x -> {
             backedUp = true;
             prefs.edit().putString(key, String.valueOf(slot)).apply();
-            request(method, path, json, done);
+            tracked(what, method, path, json, done);
         });
     }
 
@@ -591,6 +711,7 @@ public class MainActivity extends Activity {
             request("GET", "system/resource", null, r -> {
                 logged = true;
                 backedUp = false;
+                undo.forgetRouter();
                 tab = 0;
                 keepRouter(api.host, api.user);
                 stack.clear();
@@ -616,16 +737,20 @@ public class MainActivity extends Activity {
 
     void themes() {
         new Sheet(this).setTitle("اختر الثيم").setItems(THEME_NAMES, (d, w) -> {
-            theme = w;
-            prefs.edit().putString("t", String.valueOf(w)).apply();
-            setTheme(DARK[w] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+            undo.prefs("الثيم: " + THEME_NAMES[w], () -> prefs.edit().putString("t", String.valueOf(w)).apply());
+            reloadTheme();
             refresh();
         }).show();
     }
 
     void home() {
         screen("شبكتي", "");
+        arrange.reset();
+        card("🔎 ابحث عن أي أداة أو أمر\nمثلاً: تنبيه، حجب، بطء", color(3), () -> open(this::search));
+        TextView fresh = card("", WARN, null);
+        fresh.setVisibility(View.GONE);
         TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);
+        arrange.extra("حالة الراوتر", Style.key("🛜 جارٍ قراءة حالة الراوتر..."), status, 4, 2);
         boolean dark = DARK[theme];
         if (dark) {
             status.setBackground(Ui.ripple(Ui.gradient(0xff3b7bff, 0xff6d4aff, dp(26))));
@@ -646,19 +771,19 @@ public class MainActivity extends Activity {
         cpuGauge.valueColor = memGauge.valueColor = look.percentColor(color(3));
         for (Gauge g : new Gauge[]{cpuGauge, memGauge})
             gauges.addView(g, style == 1 ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
-        int[] sizes = {100, 75, 55};
-        int size = Math.max(0, Math.min(2, pref("gsize")));
-        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(
-            size == 0 ? -1 : (getResources().getDisplayMetrics().widthPixels - dp(32)) * sizes[size] / 100, -2);
-        gp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        body.addView(gauges, gp);
+        gauges.setGravity(android.view.Gravity.CENTER);
+        // كل ما في الرئيسية يدخل اللوحة: يُحدد بضغطة مطولة ثم يُنقل ويتغير حجمه
+        arrange.extra("العدادات", "العدادات", gauges, 4, new int[]{6, 4, 5}[Math.max(0, Math.min(2, style))]);
         TextView uptime = card("🕒 مدة التشغيل: …", color(3), null);
-        button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
-        button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
-        tiles("🎨 المظهر", () -> open(look::screen), "✨ الإطار", look::nextMode);
-        button("🧯 مشاكل شائعة: بطء، واي فاي، لاك", color(4), () -> open(problems::screen));
-        TextView fresh = card("", WARN, null);
-        fresh.setVisibility(View.GONE);
+        arrange.extra("مدة التشغيل", Style.key("🕒 مدة التشغيل: …"), uptime, 4, 2);
+        String safeName = SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن";
+        arrange.extra("الوضع الآمن", Style.key(safeName), button(safeName, SafeMode.active() ? OK : color(2), () -> open(safe::screen)), 4, 2);
+        String modeName = DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن";
+        arrange.extra("تبديل الوضع", Style.key(modeName), button(modeName, color(4), this::toggleTheme), 4, 2);
+        arrange.extra("المظهر", "المظهر", button("🎨 المظهر", color(4), () -> open(look::screen)), 2, 2);
+        arrange.extra("الإطار", "الإطار", button("✨ الإطار", color(4), look::nextMode), 2, 2);
+        String fix = "🧯 مشاكل شائعة: بطء، واي فاي، لاك";
+        arrange.extra("مشاكل شائعة", Style.key(fix), button(fix, color(4), () -> open(problems::screen)), 4, 2);
         insights.newDevices(fresh);
         request("GET", "system/resource", null, r -> {
             JSONObject o = new JSONObject(r);
@@ -706,13 +831,12 @@ public class MainActivity extends Activity {
             btn.setTextSize(16 * zoom());
             String key = Style.key(i == 0 ? a : b);
             btn.setBackground(Ui.ripple(look.box(color(1), key, dp(14))));
-            btn.setOnLongClickListener(v -> { look.mark(key); return true; });
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1);
             btn.setMinHeight(dp(76));
             p.setMargins(dp(4), dp(4), dp(4), dp(4));
             btn.setLayoutParams(p);
-            btn.setOnClickListener(v -> { picked = key; run.run(); });
-            highlight(btn, key);
+            btn.setOnClickListener(v -> { if (tapSelects(btn, key)) return; picked = key; run.run(); });
+            selectable(btn, key);
             row.addView(btn);
         }
     }
@@ -803,26 +927,7 @@ public class MainActivity extends Activity {
         for (ToolsHelper.Tool t : g.tools) card(t.name + "\n" + t.desc, color(3), () -> open(() -> tool(t)));
     }
 
-    void search() {
-        screen("🔎 بحث", "اكتب اسم الأداة أو كلمة من شرحها أو من أوامرها");
-        EditText q = field("مثلاً: DNS أو حجب", "");
-        LinearLayout root = body, results = new LinearLayout(this);
-        results.setOrientation(LinearLayout.VERTICAL);
-        root.addView(results);
-        watch(q, key -> {
-            results.removeAllViews();
-            if (key.length() < 2) return;
-            body = results;
-            for (ToolsHelper.Group g : ToolsHelper.GROUPS)
-                for (ToolsHelper.Tool t : g.tools) {
-                    StringBuilder all = new StringBuilder(g.name + " " + t.name + " " + t.desc);
-                    for (ToolsHelper.Cmd c : t.cmds) all.append(' ').append(c.title);
-                    if (all.toString().toLowerCase(Locale.ROOT).contains(key))
-                        card(g.icon + " " + g.name + " ← " + t.name + "\n" + t.desc, color(3), () -> open(() -> tool(t)));
-                }
-            body = root;
-        });
-    }
+    void search() { smart.screen(); }
 
     interface Typed { void on(String s); }
 

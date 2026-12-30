@@ -233,7 +233,7 @@ final class Plus {
     }
 
     // ───── من متصل بالـ NAS ─────
-    private void nasWatch() {
+    void nasWatch() {
         a.screen("👀 المتصلون بالـ NAS", "يتحدث كل 10 ثوانٍ ما دامت هذه الشاشة مفتوحة");
         TextView view = a.card("جارٍ الاتصال...", a.color(3), null);
         nasLoop(a.gen, view, new java.util.HashSet<>(), true);

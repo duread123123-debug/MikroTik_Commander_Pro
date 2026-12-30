@@ -3,7 +3,7 @@ package iq.home.commander;
 /** أقسام وتفرعات مرتبة مثل WinBox. كل عنصر يفتح قائمته من الراوتر نفسه. */
 final class Winbox {
     // العنوان|المسار|الوصف . السطر الذي يبدأ بـ # قسم رئيسي مع وصفه
-    private static final String[] MENU = {
+    static final String[] MENU = {
         "#📶 WiFi|الشبكة اللاسلكية وكلمة السر",
         "📶 WiFi|interface/wifi|الشبكات اللاسلكية", "🔐 Security|interface/wifi/security|التشفير وكلمة السر", "⚙️ Configuration|interface/wifi/configuration|اسم الشبكة والإعدادات", "📡 Channel|interface/wifi/channel|القنوات والتردد", "📱 Registration|interface/wifi/registration-table|المتصلون الآن", "🚫 Access List|interface/wifi/access-list|السماح والمنع", "🧩 Datapath|interface/wifi/datapath|مسار البيانات", "🛰 Provisioning|interface/wifi/provisioning|توزيع الإعدادات", "📻 Radio|interface/wifi/radio|إمكانيات الراديو",
         "#🔌 Interfaces|المنافذ والجسر والأنفاق",

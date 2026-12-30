@@ -64,6 +64,7 @@ final class Wifi {
     private void isolate(String name, JSONArray rules) {
         String tag = "app-guest-" + name;
         a.task(() -> {
+            Undo.Plan undo = a.undo.open("interface/bridge/filter");
             java.util.Set<String> have = new java.util.HashSet<>();
             for (int i = 0; i < rules.length(); i++) {
                 JSONObject r = rules.getJSONObject(i);
@@ -75,12 +76,19 @@ final class Wifi {
                 if (!have.contains(tag + ":" + side))
                     a.api.call("PUT", "interface/bridge/filter", new JSONObject().put("chain", "forward")
                         .put(side + "-interface", name).put("action", "drop").put("comment", tag).toString());
-            block(name, have, "ip/address", "ip", "dst-address", "/32");
+            try {
+                block(name, have, "ip/address", "ip", "dst-address", "/32");
+            } catch (Exception e) {
+                a.undo.close(undo, "عزل الضيوف: " + name);
+                throw e;
+            }
             try {
                 block(name, have, "ipv6/address", "ipv6", "dst-address6", "/128");
             } catch (Exception e) {
+                a.undo.close(undo, "عزل الضيوف: " + name);
                 return "الشبكة معزولة على IPv4 ✅\n⚠️ تعذر العزل على IPv6:\n" + e.getMessage();
             }
+            a.undo.close(undo, "عزل الضيوف: " + name);
             return "الشبكة معزولة ✅\nتأكد بموبايل متصل بالضيوف أن الإنترنت يعمل، وأنه لا يفتح صفحة الراوتر ولا أجهزة البيت.";
         }, r -> { a.message("الضيوف", r); a.refresh(); },
             error -> a.message("العزل لم يكتمل", error + "\n\nاضغط «عزل الضيوف» مرة ثانية."));
@@ -120,7 +128,7 @@ final class Wifi {
             form("شبكة ضيوف معزولة", "Guest", (s, p) -> {
                 JSONObject j = body(s, p).put("name", name).put("master-interface", master).put("disabled", "false");
                 a.change("إنشاء شبكة ضيوف: " + s, "PUT", "interface/wifi", j.toString(), x ->
-                    a.request("PUT", "interface/bridge/port",
+                    a.tracked("ربط شبكة الضيوف بالجسر", "PUT", "interface/bridge/port",
                         new JSONObject().put("bridge", bridge).put("interface", name).toString(), y ->
                         a.request("GET", "interface/bridge/filter", null, z -> isolate(name, new JSONArray(z)))));
             });
