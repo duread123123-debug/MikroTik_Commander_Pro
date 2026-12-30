@@ -324,6 +324,9 @@ final class Explorer {
         String line = path.isEmpty() ? "/" + name : "/" + path.replace('/', ' ') + " " + name;
         String d = look(VERBS, name).isEmpty() ? info(name) : look(VERBS, name);
         a.screen(line, (d.isEmpty() ? "أمر خاص بهذه القائمة" : d) + (path.isEmpty() ? "" : "\nالقسم: " + info(last(path))));
+        a.card("▶️ التشغيل: أضف الخيارات واضغط «تنفيذ».\n⏹ الإيقاف: " + (name.equals("print") ? "عرض فقط، ما يغير شي."
+            : name.equals("enable") ? "استعمل disable على نفس العنصر." : name.equals("disable") ? "استعمل enable على نفس العنصر."
+            : name.equals("remove") ? "الحذف ما يرجع بزر، خذ نسخة احتياطية قبله." : "راجع «سجل التراجع»، وسجل القيمة القديمة قبل التغيير."), a.color(3), null);
         a.text("الأمر (أضف الخيارات من الأسفل، واكتب القيمة بعد =)", 14, a.color(4));
         EditText cmd = a.field("", line);
         cmd.setSingleLine(false);

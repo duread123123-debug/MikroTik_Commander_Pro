@@ -299,6 +299,8 @@ public class MainActivity extends Activity {
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
         if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
         LinearLayout here = body;
+        String about = Screens.guide(title);
+        if (!about.isEmpty() && !title.startsWith("❓") && !title.startsWith("📘") && !title.startsWith("💡") && !title.startsWith("/")) card(about, color(3), null);
         if (!title.startsWith("❓")) button("❓ اشرحلي هاي الشاشة", color(4), () -> help.explain(title, here));
         // حركة دخول عند الانتقال لشاشة جديدة فقط
         if (!title.equals(lastTitle)) {
@@ -948,6 +950,7 @@ public class MainActivity extends Activity {
 
     void tool(ToolsHelper.Tool t) {
         screen(t.name, t.desc);
+        if (!t.path.isEmpty()) card(Sections.guide(t.path), color(3), null);
         button(extras.isFavorite(t) ? "★ إزالة من المفضلة" : "☆ إضافة للمفضلة", color(4), () -> extras.toggle(t));
         if (t.cmds.length > 0) {
             text("أوامر جاهزة", 18, color(3));
@@ -1136,6 +1139,8 @@ public class MainActivity extends Activity {
         screen(c.title, c.readOnly ? "أمر فحص، لا يغيّر الإعدادات." : "هذا الأمر يغيّر إعدادات الراوتر.");
         String why = Explorer.explain(c.script);
         if (!why.isEmpty()) card("💡 الشرح:\n" + why, color(3), null);
+        card("▶️ التشغيل: املأ الخانات، اضغط «تنفيذ» واقرأ التحذير.\n⏹ الإيقاف: " + (c.readOnly ? "أمر فحص، ما يغير شي."
+            : Explain.reverse(c.script) != null ? "نفذ: " + Explain.reverse(c.script) : Explain.offText(c.script)), color(3), null);
         List<String> names = new ArrayList<>();
         List<EditText> fields = new ArrayList<>();
         // الخانة تبدأ بحرف عربي أو لاتيني كبير، فلا تختلط بأقواس سكربت RouterOS
