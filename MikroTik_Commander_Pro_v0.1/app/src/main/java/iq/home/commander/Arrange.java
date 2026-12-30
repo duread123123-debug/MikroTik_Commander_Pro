@@ -231,7 +231,8 @@ final class Arrange {
                 TextView v = new TextView(c);
                 style(v, i);
                 v.setOnTouchListener((view, e) -> touch(view, i, e));
-                v.setOnClickListener(view -> a.open(targets[i.index])); // لقارئ الشاشة
+                v.setOnClickListener(view -> { a.picked = i.key; a.open(targets[i.index]); }); // لقارئ الشاشة
+                a.highlight(v, i.key);
                 v.setActivated(i.key.equals(selected));
                 addView(v);
             }
