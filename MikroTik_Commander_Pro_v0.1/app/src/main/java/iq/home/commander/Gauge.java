@@ -13,6 +13,8 @@ final class Gauge extends View {
     private final String name, english;
     private final int accent, ink, muted;
     private int value = -1;
+    /** 0 دائري، 1 شريط، 2 عداد بإبرة */
+    int style;
 
     Gauge(Context c, String name, String english, int accent, int ink, int muted) {
         super(c);
@@ -32,11 +34,14 @@ final class Gauge extends View {
     @Override
     protected void onMeasure(int widthSpec, int heightSpec) {
         int w = MeasureSpec.getSize(widthSpec);
-        setMeasuredDimension(w, (int) (w * 1.16f));
+        float ratio = style == 1 ? 0.19f : style == 2 ? 0.88f : 1.16f;
+        setMeasuredDimension(w, (int) (w * ratio));
     }
 
     @Override
     protected void onDraw(Canvas c) {
+        if (style == 1) { bar(c); return; }
+        if (style == 2) { needle(c); return; }
         float w = getWidth(), cx = w / 2, radius = w * 0.31f, cy = radius + w * 0.09f, stroke = w * 0.055f;
         RectF oval = new RectF(cx - radius, cy - radius, cx + radius, cy + radius);
         p.setStyle(Paint.Style.STROKE);
@@ -69,5 +74,53 @@ final class Gauge extends View {
         p.setColor(muted);
         p.setTextSize(w * 0.075f);
         c.drawText(english, cx, cy + radius + w * 0.28f, p);
+    }
+
+    private void label(Canvas c, String s, float x, float y, float size, int color, Paint.Align align) {
+        p.setStyle(Paint.Style.FILL);
+        p.setTextAlign(align);
+        p.setColor(color);
+        p.setTextSize(size);
+        c.drawText(s, x, y, p);
+    }
+
+    private void line(Canvas c, float x1, float x2, float y, float width, int color) {
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(width);
+        p.setColor(color);
+        c.drawLine(x1, y, x2, y, p);
+    }
+
+    private void bar(Canvas c) {
+        float w = getWidth(), pad = w * 0.04f, size = w * 0.05f, y = w * 0.13f;
+        label(c, name + "  " + english, w - pad, w * 0.07f, size, ink, Paint.Align.RIGHT);
+        label(c, value < 0 ? "…" : value + "%", pad, w * 0.07f, size, ink, Paint.Align.LEFT);
+        line(c, pad, w - pad, y, w * 0.035f, (muted & 0x00ffffff) | 0x44000000);
+        // يمتلئ من اليمين
+        if (value > 0) line(c, w - pad, w - pad - (w - 2 * pad) * value / 100f, y, w * 0.035f, accent);
+    }
+
+    private void needle(Canvas c) {
+        float w = getWidth(), cx = w / 2, radius = w * 0.36f, cy = radius + w * 0.08f;
+        RectF oval = new RectF(cx - radius, cy - radius, cx + radius, cy + radius);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeCap(Paint.Cap.BUTT);
+        p.setStrokeWidth(w * 0.07f);
+        int[] zones = {0xff22c55e, 0xfff59e0b, 0xffef4444};
+        float[] start = {180, 288, 333}, sweep = {108, 45, 27};
+        for (int i = 0; i < 3; i++) {
+            p.setColor(zones[i]);
+            c.drawArc(oval, start[i], sweep[i], false, p);
+        }
+        double angle = Math.toRadians(180 + Math.max(value, 0) * 1.8);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(w * 0.025f);
+        p.setColor(ink);
+        c.drawLine(cx, cy, cx + radius * 0.8f * (float) Math.cos(angle), cy + radius * 0.8f * (float) Math.sin(angle), p);
+        p.setStyle(Paint.Style.FILL);
+        c.drawCircle(cx, cy, w * 0.04f, p);
+        label(c, value < 0 ? "…" : value + "%", cx, cy + w * 0.19f, w * 0.15f, ink, Paint.Align.CENTER);
+        label(c, name + " " + english, cx, cy + w * 0.32f, w * 0.085f, muted, Paint.Align.CENTER);
     }
 }

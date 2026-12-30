@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
             t.setText(names[i]);
             t.setGravity(android.view.Gravity.CENTER);
             t.setTextColor(color(3));
-            t.setTextSize(12);
+            t.setTextSize(12 * zoom());
             t.setPadding(0, dp(8), 0, dp(8));
             t.setBackground(Ui.ripple(Ui.box(tab == i ? color(2) & 0x33ffffff : 0, 0, dp(14))));
             t.setOnClickListener(v -> {
@@ -167,6 +167,9 @@ public class MainActivity extends Activity {
     void settingsPage() {
         screen("الإعدادات", "ضبط التطبيق والراوتر");
         card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), this::toggleTheme);
+        card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
+        card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "قائمة", "مربعات"));
+        card("🔠 حجم الخط\nصغّر أو كبّر الكتابة", color(3), () -> choose("حجم الخط", "zoom", "عادي", "صغير", "أصغر", "كبير"));
         card("🎨 ألوان أخرى\n" + THEME_NAMES[theme], color(3), this::themes);
         card("🔄 تحديث النظام\nفحص إصدار RouterOS", color(3), () -> open(() -> explorer.menu("system/package")));
         card("⛔ إعادة التشغيل\nتشغيل الراوتر من جديد", DANGER, () -> execute("/system reboot", false));
@@ -179,7 +182,7 @@ public class MainActivity extends Activity {
     TextView text(String s, int size, int col) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(size);
+        t.setTextSize(size * zoom());
         t.setTextColor(col);
         t.setPadding(dp(4), dp(4), dp(4), dp(4));
         body.addView(t);
@@ -212,6 +215,7 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setAllCaps(false);
         b.setStateListAnimator(null);
+        b.setTextSize(14 * zoom());
         boolean tile = Ui.split(s)[0] != null && fill != DANGER && fill != OK;
         if (tile) {
             Ui.decorate(b, s, color(3), color(4), dp(46), true);
@@ -219,7 +223,7 @@ public class MainActivity extends Activity {
             b.setPadding(dp(14), dp(12), dp(14), dp(12));
         } else {
             b.setText(s);
-            b.setTextSize(16);
+            b.setTextSize(16 * zoom());
             boolean soft = fill == color(4);
             b.setTextColor(soft ? color(3) : 0xffffffff);
             b.setBackground(Ui.ripple(soft ? Ui.box(color(1), color(4) & 0x66ffffff, dp(18))
@@ -240,6 +244,7 @@ public class MainActivity extends Activity {
         e.setText(value);
         e.setTextColor(color(3));
         e.setHintTextColor(color(4));
+        e.setTextSize(16 * zoom());
         e.setBackground(Ui.box(color(1), color(2) & 0x55ffffff, dp(14)));
         e.setPadding(dp(14), dp(14), dp(14), dp(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
@@ -451,13 +456,16 @@ public class MainActivity extends Activity {
         // اتجاه اليمين لليسار: المعالج يمين والذاكرة يسار
         LinearLayout gauges = new LinearLayout(this);
         gauges.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int style = pref("gauge");
+        if (style == 1) gauges.setOrientation(LinearLayout.VERTICAL);
         gauges.setBackground(Ui.box(color(1), color(2) & 0x33ffffff, dp(18)));
         gauges.setPadding(dp(8), dp(8), dp(8), dp(4));
         int accent = DARK[theme] ? 0xff29c5ff : color(2);
         Gauge cpuGauge = new Gauge(this, "المعالج", "CPU", accent, color(3), color(4));
         Gauge memGauge = new Gauge(this, "الذاكرة", "RAM", accent, color(3), color(4));
-        gauges.addView(cpuGauge, new LinearLayout.LayoutParams(0, -2, 1));
-        gauges.addView(memGauge, new LinearLayout.LayoutParams(0, -2, 1));
+        cpuGauge.style = memGauge.style = style;
+        for (Gauge g : new Gauge[]{cpuGauge, memGauge})
+            gauges.addView(g, style == 1 ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
         body.addView(gauges, new LinearLayout.LayoutParams(-1, -2));
         TextView uptime = card("🕒 مدة التشغيل: …", color(3), null);
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
@@ -474,20 +482,16 @@ public class MainActivity extends Activity {
             memGauge.set(mem);
             Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(46), false);
         });
-        card("📱 الأجهزة\nكل المتصلين بالشبكة", color(3), () -> open(extras::devices));
-        card("📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", color(3), () -> open(extras::traffic));
-        card("👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", color(3), () -> open(extras::audit));
-        card("🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", color(3), () -> open(assistant::diagnose));
-        card("📶 الواي فاي السهل\nالاسم وكلمة السر", color(3), () -> open(wifi::screen));
-        card("⌨️ الطرفية\nكتابة الأوامر مباشرة", color(3), () -> open(this::terminal));
-        card("📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", color(3), () -> open(explorer::library));
-        card("🔎 بحث\nالبحث عن أي إعداد", color(3), () -> open(this::search));
-        card("⭐ المفضلة\nأدواتك الأكثر استعمالاً", color(3), () -> open(extras::favorites));
-        card("💾 أوامري\nالمحفوظة وآخر الأوامر", color(3), () -> open(assistant::mine));
-        card("📈 الاستهلاك\nاستهلاك الأجهزة", color(3), () -> open(insights::usage));
-        card("🛡 الوصول من الخارج\nWireGuard", color(3), () -> open(vpn::screen));
-        card("🗄 NAS\nإدارة جهاز التخزين", color(3), () -> open(nas::screen));
-        card("🎓 دليل\nشرح وتعليم", color(3), () -> open(extras::lessons));
+        String[] labels = {
+            "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
+        Runnable[] targets = {
+            extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons};
+        if (pref("layout") == 0) {
+            for (int i = 0; i < labels.length; i++) {
+                Runnable target = targets[i];
+                card(labels[i], color(3), () -> open(target));
+            }
+        } else grid(labels, targets);
     }
 
     /** زرّان متجاوران. */
@@ -511,6 +515,49 @@ public class MainActivity extends Activity {
             btn.setOnClickListener(v -> run.run());
             row.addView(btn);
         }
+    }
+
+    int pref(String key) {
+        try { return Integer.parseInt(prefs.getString(key, "0")); } catch (NumberFormatException e) { return 0; }
+    }
+
+    float zoom() { return new float[]{1f, 0.85f, 0.75f, 1.15f}[pref("zoom") % 4]; }
+
+    /** مربعات، ثلاثة بكل سطر. */
+    private void grid(String[] labels, Runnable[] targets) {
+        LinearLayout row = null;
+        for (int i = 0; i < labels.length; i++) {
+            if (i % 3 == 0) {
+                row = new LinearLayout(this);
+                row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+                body.addView(row);
+            }
+            String[] part = Ui.split(labels[i].split("\\n")[0]);
+            Runnable target = targets[i];
+            TextView t = new TextView(this);
+            t.setText(part[1]);
+            t.setTextColor(color(3));
+            t.setTextSize(13 * zoom());
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(part[0], dp(40)), null, null);
+            t.setCompoundDrawablePadding(dp(6));
+            t.setPadding(dp(4), dp(12), dp(4), dp(10));
+            t.setBackground(Ui.ripple(Ui.box(color(1), color(2) & 0x33ffffff, dp(16))));
+            t.setOnClickListener(v -> open(target));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
+            p.setMargins(dp(4), dp(4), dp(4), dp(4));
+            row.addView(t, p);
+        }
+        // فراغات حتى تبقى المربعات بنفس العرض
+        for (int i = labels.length; i % 3 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+    }
+
+    private void choose(String title, String key, String... names) {
+        new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, pref(key), (d, w) -> {
+            prefs.edit().putString(key, String.valueOf(w)).apply();
+            d.dismiss();
+            refresh();
+        }).show();
     }
 
     /** الراوترات التي دخلتها سابقاً، بدون كلمات المرور. */
