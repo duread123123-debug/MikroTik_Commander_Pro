@@ -113,6 +113,11 @@ final class Extras {
 
     private void pollLoad(int g, TextView now, Insights.Graph graph) {
         if (g != a.gen || a.isFinishing() || a.isDestroyed()) return;
+        // التطبيق بالخلفية: لا نطلب شيئاً
+        if (a.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE) {
+            now.postDelayed(() -> pollLoad(g, now, graph), 2000);
+            return;
+        }
         a.task(() -> a.api.call("GET", "system/resource", null), r -> {
             JSONObject o = new JSONObject(r);
             long total = o.optLong("total-memory"), cpu = o.optLong("cpu-load");
@@ -134,6 +139,11 @@ final class Extras {
 
     private void poll(int g, String name, TextView now, TextView history, List<String> past, Insights.Graph graph) {
         if (g != a.gen || a.isFinishing() || a.isDestroyed()) return;
+        // التطبيق بالخلفية: لا نطلب شيئاً
+        if (a.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE) {
+            now.postDelayed(() -> poll(g, name, now, history, past, graph), 2000);
+            return;
+        }
         a.task(() -> a.api.call("POST", "interface/monitor-traffic", new JSONObject().put("interface", name).put("once", "").toString()), r -> {
             JSONObject o = new JSONArray(r).getJSONObject(0);
             String line = "⬇ rx " + speed(o.optLong("rx-bits-per-second")) + "    ⬆ tx " + speed(o.optLong("tx-bits-per-second"));
