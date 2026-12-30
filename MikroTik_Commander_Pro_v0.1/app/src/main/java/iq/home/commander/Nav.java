@@ -94,15 +94,62 @@ final class Nav {
         }
     }
 
+    private int num(String key, int fallback) { return a.prefs.contains(key) ? a.pref(key) : fallback; }
+    private int color(String key, int fallback) { int c = a.pref(key); return c != 0 ? c : fallback; }
+
+    /** خلفية الزر: بطاقته وإطارها، ثم تظليل الاختيار وإطاره والمؤشر. */
+    private android.graphics.drawable.Drawable card(int index, boolean selected) {
+        int fill = a.pref("navCard" + index), line = color("navCardLine" + index, a.color(2));
+        int lineWidth = a.dp(num("navCardW", 0));
+        int tint = color("navSelColor", a.color(2)), alpha = num("navSelAlpha", 13) * 255 / 100;
+        int shade = (tint & 0x00ffffff) | (alpha << 24);
+        boolean frame = selected && a.pref("navSelFrame") == 1, mark = selected && a.pref("navMark") == 1;
+        int frameColor = color("navSelLine", a.color(2)), frameWidth = a.dp(num("navSelW", 2));
+        int markColor = color("navMarkColor", a.color(2)), markWidth = a.dp(num("navMarkW", 4));
+        int markLength = num("navMarkLen", 40);
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override public void draw(android.graphics.Canvas c) {
+                android.graphics.RectF r = new android.graphics.RectF(getBounds());
+                r.inset(a.dp(2), 0);
+                float radius = a.dp(20);
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                if (fill != 0) { p.setColor(fill); c.drawRoundRect(r, radius, radius, p); }
+                if (selected) { p.setColor(shade); c.drawRoundRect(r, radius, radius, p); }
+                int width = frame ? frameWidth : lineWidth;
+                if (width > 0) {
+                    android.graphics.RectF in = new android.graphics.RectF(r);
+                    in.inset(width / 2f, width / 2f);
+                    p.setStyle(android.graphics.Paint.Style.STROKE);
+                    p.setStrokeWidth(width);
+                    p.setColor(frame ? frameColor : line);
+                    c.drawRoundRect(in, radius, radius, p);
+                }
+                if (mark) {
+                    float half = r.width() * markLength / 200f, bottom = r.bottom - (width > 0 ? width : 0) - a.dp(2);
+                    p.setStyle(android.graphics.Paint.Style.FILL);
+                    p.setColor(markColor);
+                    c.drawRoundRect(new android.graphics.RectF(r.centerX() - half, bottom - markWidth, r.centerX() + half, bottom),
+                        markWidth / 2f, markWidth / 2f, p);
+                }
+            }
+            @Override public void setAlpha(int x) { }
+            @Override public void setColorFilter(android.graphics.ColorFilter f) { }
+            @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+        };
+    }
+
     private TextView item(int index) {
         TextView t = new TextView(a);
         t.setText(NAMES[index]);
         t.setGravity(android.view.Gravity.CENTER);
         t.setTextColor(a.tab == index ? a.color(2) : a.color(4));
-        t.setTextSize(11 * a.zoom());
-        t.setCompoundDrawablesWithIntrinsicBounds(null, Ui.badge(ICONS[index], a.dp(34)), null, null);
-        t.setPadding(0, a.dp(4), 0, a.dp(4));
-        t.setBackground(Ui.ripple(Ui.box(a.tab == index ? a.color(2) & 0x22ffffff : 0, 0, a.dp(20))));
+        float size = num("navSize", 100) / 100f;
+        t.setTextSize(11 * a.zoom() * size);
+        t.setCompoundDrawablesWithIntrinsicBounds(null, Ui.badge(ICONS[index], (int) (a.dp(34) * size)), null, null);
+        t.setPadding(0, a.dp(4), 0, a.dp(8));
+        t.setBackground(Ui.ripple(card(index, a.tab == index)));
         t.setOnClickListener(v -> go(index));
         drag(t, index);
         return t;
@@ -193,19 +240,74 @@ final class Nav {
         a.refresh();
     }
 
+    private void pick(String title, String key, int fallback) {
+        a.look.pick(title, color(key, fallback), c -> put(key, c));
+    }
+
+    private void slider(String name, String key, int min, int max, int fallback, String unit) {
+        a.look.slider(name, unit, min, max, num(key, fallback),
+            v -> a.prefs.edit().putString(key, String.valueOf(v)).apply(), null);
+    }
+
+    private void toggle(String name, String key) {
+        boolean on = a.pref(key) == 1;
+        a.button((on ? "⏹ إخفاء " : "▶️ إظهار ") + name, a.color(on ? 4 : 2), () -> put(key, on ? 0 : 1));
+    }
+
+    private void title(String s) { a.text(s, 18, a.color(3)); }
+
     void screen() {
-        a.screen("🧭 القائمة السفلية", "اضغط مطولاً على أحد أزرارها: اسحب لفوق أو جوه لنقلها، ويمين أو يسار لترتيبها");
+        a.screen("🧭 القائمة السفلية", "كل تغيير يظهر مباشرة. ضغطة مطولة على زر: يمين ويسار للترتيب، فوق وجوه للنقل");
+
+        title("تظليل الاختيار");
+        a.button("🎨 لون التظليل", a.color(4), () -> pick("لون التظليل", "navSelColor", a.color(2)));
+        slider("قوة التظليل", "navSelAlpha", 0, 100, 13, "%");
+        toggle("إطار الاختيار", "navSelFrame");
+        if (a.pref("navSelFrame") == 1) {
+            a.button("🖌 لون إطار الاختيار", a.color(4), () -> pick("لون إطار الاختيار", "navSelLine", a.color(2)));
+            slider("سمك إطار الاختيار", "navSelW", 1, 8, 2, "");
+        }
+
+        title("المؤشر");
+        toggle("المؤشر", "navMark");
+        if (a.pref("navMark") == 1) {
+            a.button("🎚 لون المؤشر", a.color(4), () -> pick("لون المؤشر", "navMarkColor", a.color(2)));
+            slider("طول المؤشر", "navMarkLen", 10, 90, 40, "%");
+            slider("سمك المؤشر", "navMarkW", 2, 10, 4, "");
+        }
+        slider("حجم أزرار القائمة", "navSize", 70, 130, 100, "%");
+
+        title("البطاقات");
+        slider("سمك إطار البطاقات (0 = مخفي)", "navCardW", 0, 8, 0, "");
+        for (int i = 0; i < 4; i++) {
+            int index = i;
+            a.button(ICONS[i] + " بطاقة " + NAMES[i], a.color(4), () -> new Sheet(a).setTitle("بطاقة " + NAMES[index])
+                .setItems(new String[]{"لون البطاقة", "لون إطارها", "إرجاعها للأصل"}, (d, w) -> {
+                    if (w == 0) pick("لون البطاقة", "navCard" + index, a.color(1));
+                    else if (w == 1) a.look.pick("لون الإطار", color("navCardLine" + index, a.color(2)), c -> {
+                        if (num("navCardW", 0) == 0) a.prefs.edit().putString("navCardW", "2").apply();
+                        put("navCardLine" + index, c);
+                    });
+                    else {
+                        a.prefs.edit().remove("navCard" + index).remove("navCardLine" + index).apply();
+                        a.refresh();
+                    }
+                }).show());
+        }
+
+        title("إطار القائمة كلها");
         boolean frame = a.pref("navFrame") == 1;
-        a.button(frame ? "⏹ إزالة الإطار" : "▶️ إضافة إطار", a.color(2), () -> put("navFrame", frame ? 0 : 1));
-        a.button("🎨 لون الإطار", a.color(4), () -> a.look.pick("لون الإطار", a.pref("navColor") != 0 ? a.pref("navColor") : a.color(2),
+        a.button(frame ? "⏹ إخفاء الإطار" : "▶️ إظهار الإطار", a.color(frame ? 4 : 2), () -> put("navFrame", frame ? 0 : 1));
+        a.button("🎨 لون الإطار", a.color(4), () -> a.look.pick("لون الإطار", color("navColor", a.color(2)),
             c -> { a.prefs.edit().putString("navFrame", "1").apply(); put("navColor", c); }));
-        a.look.slider("سمك الإطار", "", 1, 8, a.prefs.contains("navWidth") ? a.pref("navWidth") : 2,
+        a.look.slider("سمك الإطار", "", 1, 8, num("navWidth", 2),
             v -> a.prefs.edit().putString("navFrame", "1").putString("navWidth", String.valueOf(v)).apply(), null);
-        a.button("🖌 لون داخل الإطار", a.color(4), () -> a.look.pick("لون الداخل", a.pref("navFill") != 0 ? a.pref("navFill") : a.color(1),
-            c -> put("navFill", c)));
-        a.button("↺ إرجاع القائمة الأصلية", a.color(4), () -> {
-            a.prefs.edit().remove("navFrame").remove("navColor").remove("navWidth").remove("navFill").remove("navY").remove("navOrder").apply();
-            a.refresh();
-        });
+        a.button("🖌 لون داخل الإطار", a.color(4), () -> pick("لون الداخل", "navFill", a.color(1)));
+
+        a.button("↺ إرجاع القائمة الأصلية", a.color(4), () -> a.arrange.confirm("ترجع ألوان القائمة وإطاراتها ومكانها وترتيبها للأصل.", () -> {
+            android.content.SharedPreferences.Editor e = a.prefs.edit();
+            for (String k : a.prefs.getAll().keySet()) if (k.startsWith("nav")) e.remove(k);
+            e.apply();
+        }));
     }
 }
