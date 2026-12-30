@@ -20,7 +20,7 @@ final class Explorer {
         "ip/dns|تغيير DNS|/ip dns set servers={السيرفرات مثل 1.1.1.1,8.8.8.8}|يغير السيرفرات التي تترجم أسماء المواقع.",
         "ip/dns|مسح الذاكرة|/ip dns cache flush|يحل مشكلة موقع تغير عنوانه.",
         "ip/firewall|عرض قواعد الحماية|/ip firewall filter print stats|القواعد وعدد الحزم التي طبقت عليها.",
-        "ip/firewall|منع جهاز من الإنترنت|/ip firewall filter add chain=forward src-address={IP الجهاز} action=drop place-before=0 comment=app-drop|يحجب مرور هذا العنوان (IPv4 فقط). إذا فشل فالسبب أن أول قاعدة ديناميكية.",
+        "ip/firewall|منع جهاز من الإنترنت|:local r [/ip firewall filter find where dynamic=no]; :if ([:len $r] > 0) do={/ip firewall filter add chain=forward src-address={IP الجهاز} action=drop comment=app-drop place-before=($r->0)} else={/ip firewall filter add chain=forward src-address={IP الجهاز} action=drop comment=app-drop}|يحجب مرور هذا العنوان (IPv4 فقط).",
         "ip/firewall|رفع هذا المنع|/ip firewall filter remove [find where comment='app-drop']|يحذف قواعد المنع التي أضافها التطبيق من هنا.",
         "ip/firewall|فتح بورت|/ip firewall nat add chain=dstnat in-interface-list=WAN protocol=tcp dst-port={البورت الخارجي} action=dst-nat to-addresses={IP الجهاز} to-ports={البورت الداخلي}|يوصل جهازاً داخلياً من الإنترنت. انتبه: يعرضه للخطر.",
         "ip/route|المسارات|/ip route print|الطرق التي تسلكها البيانات.",
