@@ -21,6 +21,9 @@ import android.widget.TextView;
 final class Ui {
     private static final int[] TINTS = {0xff4f8cff, 0xff14b8a6, 0xff8b5cf6, 0xfff97316, 0xff22c55e, 0xff06b6d4, 0xffec4899};
 
+    /** في الوضع الفاتح الأيقونات بلون كامل ورمز أبيض. */
+    static boolean solid;
+
     static GradientDrawable box(int fill, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
@@ -101,13 +104,14 @@ final class Ui {
         String data = null;
         for (String[] x : ICONS) if (x[0].equals(clean)) data = x[1];
         android.graphics.Path shape = data == null ? null : path(data);
+        boolean full = solid;
         Drawable d = new Drawing(size) {
             public void draw(Canvas c) {
                 Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-                p.setColor((tint & 0x00ffffff) | 0x2e000000);
                 RectF r = new RectF(getBounds());
+                p.setColor(full ? tint : (tint & 0x00ffffff) | 0x2e000000);
                 c.drawRoundRect(r, r.width() * 0.34f, r.width() * 0.34f, p);
-                p.setColor(tint);
+                p.setColor(full ? 0xffffffff : tint);
                 if (shape == null) {
                     p.setColor(0xffffffff);
                     p.setTextAlign(Paint.Align.CENTER);

@@ -37,69 +37,103 @@ final class Style {
         return v > 0 ? v : new int[]{100, 85, 75, 115}[a.pref("zoom") % 4];
     }
 
-    private int borderColor() { int c = a.pref("bc"); return c != 0 ? c : a.color(2); }
+    /** بدون اختيار من المستخدم: الفاتح متوهج، والداكن بدون إطار. */
+    private int mode() { return a.prefs.contains("bm") ? a.pref("bm") % 4 : MainActivity.DARK[a.theme] ? 0 : 2; }
+    private int borderColor() {
+        int c = a.pref("bc");
+        return c != 0 ? c : MainActivity.DARK[a.theme] ? a.color(2) : 0xff4db2ff;
+    }
     private int borderWidth() { int w = a.pref("bw"); return w > 0 ? w : 2; }
 
+    /** المساحة التي يحتاجها التوهج حول البطاقة. */
+    int spread() { return mode() >= 2 ? a.dp(8) : 0; }
+
     // ───── رسم الإطار ─────
-    Drawable box(int fill, String key, int radius) {
+    Drawable box(int fill, String key, int radius) { return box(fill, key, radius, 0); }
+
+    /** tone: لون خاص بالتنبيهات (برتقالي أو أحمر)، و0 للون المستخدم. */
+    Drawable box(int fill, String key, int radius, int tone) {
         String[] m = a.prefs.getString("mk:" + key, "").split("\t", -1);
         int mark = 0;
         try { if (!m[0].isEmpty()) mark = Integer.parseInt(m[0]); } catch (NumberFormatException ignored) { }
         String badge = m.length > 1 ? m[1] : "";
-        int mode = a.pref("bm");
+        int mode = mode();
         if (mode == 0 && mark == 0 && badge.isEmpty()) return Ui.box(fill, 0, radius);
-        return new Frame(fill, radius, mode, mark, badge);
+        return new Frame(fill, radius, mode, mark != 0 ? mark : tone, mark != 0, badge);
     }
 
     private final class Frame extends Drawable {
-        private final int fill, radius, mode, mark;
+        private final int fill, radius, mode, fixed;
+        private final boolean marked;
         private final String badge;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Runnable tick = this::invalidateSelf;
 
-        Frame(int fill, int radius, int mode, int mark, String badge) {
-            this.fill = fill; this.radius = radius; this.mode = mode; this.mark = mark; this.badge = badge;
+        Frame(int fill, int radius, int mode, int fixed, boolean marked, String badge) {
+            this.fill = fill; this.radius = radius; this.mode = mode; this.fixed = fixed;
+            this.marked = marked; this.badge = badge;
+        }
+
+        private RectF body() {
+            float in = mode >= 2 ? a.dp(8) : a.dp(borderWidth()) / 2f;
+            RectF r = new RectF(getBounds());
+            r.inset(in, in);
+            return r;
+        }
+
+        private void ring(Canvas c, RectF r, float width, int color, int alpha) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(width);
+            p.setColor((color & 0x00ffffff) | (alpha << 24));
+            c.drawRoundRect(r, radius, radius, p);
         }
 
         @Override public void draw(Canvas c) {
-            float width = a.dp(borderWidth());
+            RectF r = body();
+            boolean moving = mode == 3 && fixed == 0;
+            int color = fixed != 0 ? fixed : moving
+                ? Color.HSVToColor(new float[]{(SystemClock.uptimeMillis() / 20) % 360, 0.75f, 1f}) : borderColor();
             boolean glow = mode >= 2;
-            RectF r = new RectF(getBounds());
-            r.inset(width / 2 + (glow ? width : 0), width / 2 + (glow ? width : 0));
+            float strength = borderWidth() / 2f;
+            // هالة ناعمة خارج البطاقة: طبقات شفافة تتراكم قرب الحافة
+            if (glow) for (int k = 1; k <= 14; k++)
+                ring(c, r, a.dp(16) * k / 14f, color, Math.min(40, Math.round(13 * strength)));
             p.setStyle(Paint.Style.FILL);
             p.setColor(fill);
             c.drawRoundRect(r, radius, radius, p);
-            int color = mark != 0 ? mark : mode == 3
-                ? Color.HSVToColor(new float[]{(SystemClock.uptimeMillis() / 20) % 360, 0.85f, 1f}) : borderColor();
-            if (mark != 0) {
-                p.setColor((mark & 0x00ffffff) | 0x26000000);
+            if (marked) {
+                p.setColor((fixed & 0x00ffffff) | 0x1f000000);
                 c.drawRoundRect(r, radius, radius, p);
             }
-            if (mode > 0 || mark != 0) {
-                p.setStyle(Paint.Style.STROKE);
-                if (glow) for (int k = 3; k >= 1; k--) {
-                    p.setStrokeWidth(width + width * 2 * k / 3f);
-                    p.setColor((color & 0x00ffffff) | ((0x48 - k * 0x10) << 24));
-                    c.drawRoundRect(r, radius, radius, p);
+            if (glow) {
+                // توهج داخلي خفيف
+                for (int k = 1; k <= 6; k++) {
+                    RectF in = new RectF(r);
+                    in.inset(a.dp(1) * k, a.dp(1) * k);
+                    ring(c, in, a.dp(1) + 1, color, 34 - k * 5);
                 }
-                p.setStrokeWidth(width);
-                p.setColor(color);
-                c.drawRoundRect(r, radius, radius, p);
-            }
+                ring(c, r, a.dp(borderWidth()), color, 255);
+                RectF line = new RectF(r);
+                line.inset(a.dp(borderWidth()) / 2f, a.dp(borderWidth()) / 2f);
+                ring(c, line, a.dp(1), 0xffffff, 170);
+            } else if (mode > 0 || marked) ring(c, r, a.dp(borderWidth()), color, 255);
             if (!badge.isEmpty()) {
                 p.setStyle(Paint.Style.FILL);
                 p.setTextSize(a.dp(18));
-                p.setColor(mark != 0 ? mark : a.color(3));
+                p.setColor(marked ? fixed : a.color(3));
                 p.setTextAlign(Paint.Align.LEFT);
                 c.drawText(badge, r.left + a.dp(10), r.top + a.dp(22), p);
             }
-            if (mode == 3 && mark == 0) {
+            if (moving) {
                 unscheduleSelf(tick);
                 scheduleSelf(tick, SystemClock.uptimeMillis() + 80);
             }
         }
 
-        @Override public void getOutline(Outline o) { o.setRoundRect(getBounds(), radius); }
+        @Override public void getOutline(Outline o) {
+            RectF r = body();
+            o.setRoundRect((int) r.left, (int) r.top, (int) r.right, (int) r.bottom, radius);
+        }
         @Override public void setAlpha(int alpha) { }
         @Override public void setColorFilter(android.graphics.ColorFilter f) { }
         @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
@@ -120,16 +154,16 @@ final class Style {
             () -> pick("لون الخط", a.color(3), c -> { put(fontKey, c); a.refresh(); }));
 
         a.text("إطار الأزرار", 18, a.color(3));
-        a.button("✨ نوع الإطار: " + MODES[a.pref("bm") % 4], a.color(4), () ->
+        a.button("✨ نوع الإطار: " + MODES[mode()], a.color(4), () ->
             new AlertDialog.Builder(a).setTitle("نوع الإطار").setItems(MODES, (d, w) -> { setMode(w); a.refresh(); }).show());
         a.button("🎨 لون الإطار", a.color(4), () -> pick("لون الإطار", borderColor(), c -> {
             put("bc", c);
-            if (a.pref("bm") == 0 || a.pref("bm") == 3) setMode(1);
+            if (mode() == 0 || mode() == 3) setMode(1);
             a.refresh();
         }));
         slider("سمك الإطار", "", 1, 6, borderWidth(), v -> put("bw", v), null);
-        a.button(a.pref("bm") == 0 ? "▶️ تشغيل الإطار" : "⏹ إيقاف الإطار", a.color(2), () -> {
-            setMode(a.pref("bm") == 0 ? Math.max(1, a.pref("bm-last")) : 0);
+        a.button(mode() == 0 ? "▶️ تشغيل الإطار" : "⏹ إيقاف الإطار", a.color(2), () -> {
+            setMode(mode() == 0 ? Math.max(1, a.pref("bm-last")) : 0);
             a.refresh();
         });
 
@@ -156,7 +190,7 @@ final class Style {
 
     /** زر الرئيسية السريع: مطفأ ← عادي ← متوهج ← متحرك. */
     void nextMode() {
-        int m = (a.pref("bm") + 1) % 4;
+        int m = (mode() + 1) % 4;
         setMode(m);
         Toast.makeText(a, "الإطار: " + MODES[m], Toast.LENGTH_SHORT).show();
         a.refresh();

@@ -208,7 +208,7 @@ final class Arrange {
         private final List<Item> items;
         private final List<Item> visible = new ArrayList<>();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int row = (int) (a.dp(118) * Math.max(1f, a.zoom())), gap = a.dp(4), corner = a.dp(30), slop;
+        private final int row = (int) (a.dp(118) * Math.max(1f, a.zoom())), gap = a.look.spread() > 0 ? a.dp(1) : a.dp(4), corner = a.dp(30), slop;
         private float downX, downY;
         private int mode, startScroll; // 0 لا شيء، 1 نقل، 2 تكبير
         private boolean left, top, moved, cancelled;
@@ -266,7 +266,8 @@ final class Arrange {
                 v.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(p[0], a.dp(i.w > 1 && i.h > 1 ? 64 : 40)), null, null);
                 v.setCompoundDrawablePadding(a.dp(4));
             }
-            v.setPadding(a.dp(6), a.dp(8), a.dp(6), a.dp(8));
+            int in = a.look.spread();
+            v.setPadding(a.dp(6) + in, a.dp(8) + in / 2, a.dp(6) + in, a.dp(8) + in / 2);
             // إطار التحديد ترسمه dispatchDraw، وهنا إطار المستخدم وتمييزه
             v.setBackground(Ui.ripple(a.look.box(a.color(1), i.key, a.dp(24))));
         }

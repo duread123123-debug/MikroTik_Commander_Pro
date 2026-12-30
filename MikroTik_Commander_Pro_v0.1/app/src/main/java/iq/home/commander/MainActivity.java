@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
     static final int[][] COLORS = {
         {0xff0b0f19, 0xff161c2b, 0xff5b93ff, 0xfff4f6fb, 0xff9aa4b8},
         {0xff000000, 0xff121212, 0xff22d3ee, 0xffffffff, 0xff9ca3af},
-        {0xfff5f6fa, 0xffffffff, 0xff2f6bff, 0xff111827, 0xff6b7280},
+        {0xffeaf3fd, 0xfffbfdff, 0xff0a6cff, 0xff0b1f4d, 0xff55688f},
         {0xff06140f, 0xff0f261d, 0xff34d399, 0xffecfdf5, 0xff8fb8a8},
         {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0},
         {0xff05010f, 0xff0e0a24, 0xff00e5ff, 0xffeafcff, 0xff8aa6c1},
@@ -147,7 +147,9 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 23) getWindow().getDecorView().setSystemUiVisibility(DARK[theme] ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setBackgroundColor(color(0));
+        if (DARK[theme]) page.setBackgroundColor(color(0));
+        else page.setBackground(Ui.gradient(0xfffdfeff, color(0), 0));
+        Ui.solid = !DARK[theme];
         ScrollView s = new ScrollView(this);
         scroller = s;
         if (keep > 0) s.post(() -> s.scrollTo(0, keep));
@@ -224,7 +226,7 @@ public class MainActivity extends Activity {
         card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), () -> arrange.confirm("يتبدل مظهر التطبيق كله بين الداكن والفاتح.", this::toggleTheme));
         card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> { arrange.editor(homeLabels(), homeTargets()); widgets.start(); }));
         card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
-        card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "قائمة", "مربعات"));
+        card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "مربعات", "قائمة"));
         card("🎨 المظهر\nالثيمات والخط والإطار والتمييز", color(3), () -> open(look::screen));
         card("🔄 تحديث النظام\nفحص إصدار RouterOS", color(3), () -> open(() -> explorer.menu("system/package")));
         card("⛔ إعادة التشغيل\nتشغيل الراوتر من جديد", DANGER, () -> execute("/system reboot", false));
@@ -256,12 +258,18 @@ public class MainActivity extends Activity {
         boolean themed = col == color(2) || col == color(3) || col == color(4);
         Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(40), click != null);
         t.setTextSize(14 * zoom());
-        t.setElevation(DARK[theme] ? 0 : dp(2));
-        android.graphics.drawable.Drawable back = look.box(color(1), Style.key(s), dp(22));
+        t.setElevation(0);
+        // في الفاتح: بطاقات التنبيه بخلفية هادئة ولون أغمق حتى تنقرأ
+        boolean alert = !DARK[theme] && (col == WARN || col == DANGER);
+        int fill = alert ? (col == WARN ? 0xfffff1e3 : 0xffffeceb) : color(1);
+        if (alert) Ui.decorate(t, s, col == WARN ? 0xffb45309 : 0xffc62828, color(4), dp(40), click != null);
+        android.graphics.drawable.Drawable back = look.box(fill, Style.key(s), dp(22), alert ? col : 0);
         t.setBackground(click != null ? Ui.ripple(back) : back);
-        t.setPadding(dp(14), dp(14), dp(14), dp(14));
+        int pad = dp(14) + look.spread();
+        t.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, dp(5), 0, dp(5));
+        int side = -look.spread() / 2, gap = look.spread() > 0 ? 0 : dp(5);
+        p.setMargins(side, gap, side, gap);
         t.setLayoutParams(p);
         if (click != null) {
             t.setOnClickListener(v -> click.run());
@@ -281,7 +289,8 @@ public class MainActivity extends Activity {
             Ui.decorate(b, s, color(3), color(4), dp(46), true);
             b.setBackground(Ui.ripple(look.box(color(1), Style.key(s), dp(18))));
             b.setOnLongClickListener(v -> { look.mark(Style.key(s)); return true; });
-            b.setPadding(dp(14), dp(12), dp(14), dp(12));
+            int pad = dp(12) + look.spread();
+            b.setPadding(pad, pad, pad, pad);
         } else {
             b.setText(s);
             b.setTextSize(16 * zoom());
@@ -517,15 +526,19 @@ public class MainActivity extends Activity {
     void home() {
         screen("شبكتي", "");
         TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);
-        status.setBackground(Ui.ripple(Ui.gradient(0xff3b7bff, 0xff6d4aff, dp(26))));
-        status.setTextColor(0xffffffff);
+        boolean dark = DARK[theme];
+        if (dark) {
+            status.setBackground(Ui.ripple(Ui.gradient(0xff3b7bff, 0xff6d4aff, dp(26))));
+            status.setTextColor(0xffffffff);
+        }
         // اتجاه اليمين لليسار: المعالج يمين والذاكرة يسار
         LinearLayout gauges = new LinearLayout(this);
         gauges.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         int style = pref("gauge");
         if (style == 1) gauges.setOrientation(LinearLayout.VERTICAL);
-        gauges.setBackground(Ui.box(color(1), 0, dp(26)));
-        gauges.setPadding(dp(8), dp(8), dp(8), dp(4));
+        gauges.setBackground(look.box(color(1), "العدادات", dp(26)));
+        int edge = dp(8) + look.spread();
+        gauges.setPadding(edge, edge, edge, edge);
         int accent = DARK[theme] ? 0xff29c5ff : color(2);
         Gauge cpuGauge = new Gauge(this, "المعالج", "CPU", accent, color(3), color(4));
         Gauge memGauge = new Gauge(this, "الذاكرة", "RAM", accent, color(3), color(4));
@@ -545,7 +558,7 @@ public class MainActivity extends Activity {
             long total = o.optLong("total-memory"), free = o.optLong("free-memory");
             int cpu = o.optInt("cpu-load"), mem = total > 0 ? (int) (100 * (total - free) / total) : 0;
             Ui.decorate(status, "🟢 " + o.optString("board-name") + " • RouterOS " + o.optString("version")
-                + "\nمتصل " + api.host, 0xffffffff, 0xddffffff, dp(40), false);
+                + "\nمتصل " + api.host, dark ? 0xffffffff : color(3), dark ? 0xddffffff : color(4), dp(40), false);
             cpuGauge.set(cpu);
             memGauge.set(mem);
             Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(32), false);
