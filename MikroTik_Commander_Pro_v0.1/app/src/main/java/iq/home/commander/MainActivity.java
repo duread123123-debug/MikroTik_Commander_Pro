@@ -535,6 +535,7 @@ public class MainActivity extends Activity {
         body.addView(gauges, new LinearLayout.LayoutParams(-1, -2));
         TextView uptime = card("🕒 مدة التشغيل: …", color(3), null);
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
+        button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
         tiles("🎨 المظهر", () -> open(look::screen), "✨ الإطار", look::nextMode);
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
