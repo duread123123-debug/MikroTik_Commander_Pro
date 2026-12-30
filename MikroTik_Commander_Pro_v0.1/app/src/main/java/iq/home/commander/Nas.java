@@ -119,6 +119,11 @@ final class Nas {
 
     private void poll(int g, TextView card) {
         if (g != a.gen || a.isDestroyed()) return;
+        // التطبيق بالخلفية: لا نطلب شيئاً
+        if (a.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE) {
+            card.postDelayed(() -> poll(g, card), 2000);
+            return;
+        }
         run("echo '== TEMP'; " + CHECKS[3][1] + "; echo '== DISK'; df -h | grep -E 'Filesystem|/volume[0-9]+$'; echo '== RAID'; cat /proc/mdstat; echo '== LOAD'; uptime", "لوحة NAS", r -> {
             boolean bad = r.matches("(?s).*\\[U*_[U_]*\\].*");
             card.setText((bad ? "⚠️ RAID: قرص ناقص!\n\n" : "") + r);
