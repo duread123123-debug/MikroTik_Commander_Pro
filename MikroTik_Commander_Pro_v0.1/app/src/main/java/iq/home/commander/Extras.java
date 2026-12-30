@@ -81,12 +81,34 @@ final class Extras {
     // ───── المراقبة الحية ─────
     void traffic() {
         a.screen("📊 المراقبة الحية", "اختر منفذاً لمشاهدة سرعته كل ثانيتين");
+        a.card("🧠 المعالج والذاكرة\nرسم حي", a.color(3), () -> a.open(this::load));
         a.request("GET", "interface", null, r -> {
             JSONArray list = new JSONArray(r);
             for (int i = 0; i < list.length(); i++) {
                 String name = list.getJSONObject(i).optString("name");
                 a.card(name, a.color(3), () -> a.open(() -> monitor(name)));
             }
+        });
+    }
+
+    private void load() {
+        a.screen("🧠 المعالج والذاكرة", "تحديث كل ثانيتين، آخر دقيقتين تقريباً");
+        TextView now = a.card("...", a.color(3), null);
+        Insights.Graph graph = new Insights.Graph(a);
+        graph.percent = true;
+        a.body.addView(graph, -1, a.dp(180));
+        pollLoad(a.gen, now, graph);
+    }
+
+    private void pollLoad(int g, TextView now, Insights.Graph graph) {
+        if (g != a.gen || a.isFinishing() || a.isDestroyed()) return;
+        a.task(() -> a.api.call("GET", "system/resource", null), r -> {
+            JSONObject o = new JSONObject(r);
+            long total = o.optLong("total-memory"), cpu = o.optLong("cpu-load");
+            long mem = total > 0 ? 100 * (total - o.optLong("free-memory")) / total : 0;
+            now.setText("المعالج " + cpu + "%    الذاكرة " + mem + "%");
+            graph.add(cpu, mem);
+            now.postDelayed(() -> pollLoad(g, now, graph), 2000);
         });
     }
 
