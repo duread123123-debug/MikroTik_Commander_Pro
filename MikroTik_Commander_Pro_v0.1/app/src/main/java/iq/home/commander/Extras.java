@@ -51,7 +51,7 @@ final class Extras {
     private void device(String id, String name, String ip, String mac) {
         if (!mac.matches("[0-9A-Fa-f:]{17}") || !ip.matches("[0-9.]+")) return;
         String[] options = {"✏️ تسمية الجهاز", "⛔ حجب الإنترنت", "🔓 رفع الحجب", "🐢 تحديد السرعة", "🚀 إلغاء تحديد السرعة", "📌 تثبيت العنوان", "⚡ إيقاظ (WOL)", "⏰ جدولة الإنترنت"};
-        new AlertDialog.Builder(a).setTitle(name).setItems(options, (d, w) -> {
+        new Sheet(a).setTitle(name).setItems(options, (d, w) -> {
             String unlimit = "/queue simple remove [find where name=\"app-limit-" + ip + "\"]";
             if (w == 0) ask("اسم الجهاز", new String[]{"الاسم"}, v -> a.change("تسمية الجهاز: " + v[0], "PATCH", "ip/dhcp-server/lease/" + id,
                 new JSONObject().put("comment", v[0]).toString(), x -> a.refresh()));
@@ -81,7 +81,7 @@ final class Extras {
             f[i].setHint(hints[i]);
             box.addView(f[i]);
         }
-        new AlertDialog.Builder(a).setTitle(title).setView(box).setNegativeButton("إلغاء", null)
+        new Sheet(a).setTitle(title).setView(box).setNegativeButton("إلغاء", null)
             .setPositiveButton("متابعة", (d, w) -> {
                 String[] v = new String[f.length];
                 for (int i = 0; i < f.length; i++) v[i] = f[i].getText().toString().trim();

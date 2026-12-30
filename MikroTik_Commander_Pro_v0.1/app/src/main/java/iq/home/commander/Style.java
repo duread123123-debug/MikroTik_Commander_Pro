@@ -168,7 +168,7 @@ final class Style {
 
         a.text("إطار الأزرار", 18, a.color(3));
         a.button("✨ نوع الإطار: " + MODES[mode()], a.color(4), () ->
-            new AlertDialog.Builder(a).setTitle("نوع الإطار").setItems(MODES, (d, w) -> { setMode(w); a.refresh(); }).show());
+            new Sheet(a).setTitle("نوع الإطار").setItems(MODES, (d, w) -> { setMode(w); a.refresh(); }).show());
         a.button("🎨 لون الإطار", a.color(4), () -> pick("لون الإطار", borderColor(), c -> {
             put("bc", c);
             if (mode() == 0 || mode() == 3) setMode(1);
@@ -185,7 +185,7 @@ final class Style {
         a.button("👑 تمييز أزرار الرئيسية", a.color(4), () -> {
             String[] labels = a.homeLabels(), names = new String[labels.length];
             for (int i = 0; i < names.length; i++) names[i] = key(labels[i]);
-            new AlertDialog.Builder(a).setTitle("اختر الزر").setItems(names, (d, w) -> mark(names[w])).show();
+            new Sheet(a).setTitle("اختر الزر").setItems(names, (d, w) -> mark(names[w])).show();
         });
         a.button("🧹 مسح كل التمييز", a.color(4), () -> a.arrange.confirm("تنمسح كل الألوان والعلامات المميزة.", () -> {
             android.content.SharedPreferences.Editor e = a.prefs.edit();
@@ -213,11 +213,11 @@ final class Style {
     void mark(String key) {
         String[] m = a.prefs.getString("mk:" + key, "").split("\t", -1);
         String color = m[0], badge = m.length > 1 ? m[1] : "";
-        new AlertDialog.Builder(a).setTitle("تمييز: " + key)
+        new Sheet(a).setTitle("تمييز: " + key)
             .setItems(new String[]{"🎨 لون مميز للإطار والخلفية", "👑 علامة (تاج، نجمة...)", "🧹 إزالة التمييز"}, (d, w) -> {
                 if (w == 0) pick("لون التمييز", color.isEmpty() ? a.color(2) : Integer.parseInt(color),
                     c -> saveMark(key, c == 0 ? "" : String.valueOf(c), badge));
-                else if (w == 1) new AlertDialog.Builder(a).setTitle("اختر العلامة")
+                else if (w == 1) new Sheet(a).setTitle("اختر العلامة")
                     .setItems(BADGES, (x, i) -> saveMark(key, color, i == 0 ? "" : BADGES[i])).show();
                 else saveMark(key, "", "");
             }).show();
@@ -230,9 +230,9 @@ final class Style {
     }
 
     // ───── أدوات الاختيار ─────
-    private interface Num { void on(int v); }
+    interface Num { void on(int v); }
 
-    private void slider(String name, String unit, int min, int max, int now, Num save, Num live) {
+    void slider(String name, String unit, int min, int max, int now, Num save, Num live) {
         TextView label = a.text(name + ": " + now + unit, 15, a.color(3));
         SeekBar bar = new SeekBar(a);
         bar.setMax(max - min);
@@ -261,7 +261,7 @@ final class Style {
     }
 
     /** ألوان عادية ومتوهجة، أو أي لون بالمؤشرات. القيمة 0 تعني الافتراضي. */
-    private void pick(String title, int start, Num done) {
+    void pick(String title, int start, Num done) {
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(a.dp(16), a.dp(8), a.dp(16), a.dp(8));
@@ -300,7 +300,7 @@ final class Style {
         });
         ScrollView scroll = new ScrollView(a);
         scroll.addView(box);
-        new AlertDialog.Builder(a).setTitle(title).setView(scroll)
+        new Sheet(a).setTitle(title).setView(scroll)
             .setPositiveButton("طبّق", (d, w) -> done.on(now[0]))
             .setNegativeButton("إلغاء", null)
             .setNeutralButton("الافتراضي", (d, w) -> done.on(0)).show();

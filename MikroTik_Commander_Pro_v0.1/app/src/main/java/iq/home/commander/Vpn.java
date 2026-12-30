@@ -16,7 +16,7 @@ final class Vpn {
         a.button("➕ إضافة موبايل أو حاسبة", a.color(2), () -> {
             EditText name = new EditText(a);
             name.setHint("اسم الجهاز، مثل phone");
-            new AlertDialog.Builder(a).setTitle("جهاز جديد").setView(name)
+            new Sheet(a).setTitle("جهاز جديد").setView(name)
                 .setMessage("ستُحفظ نسخة احتياطية، ثم يُفعّل DDNS ويُفتح منفذ UDP 13231 على الراوتر.")
                 .setNegativeButton("إلغاء", null)
                 .setPositiveButton("نفّذ", (d, w) -> create(name.getText().toString().trim())).show();

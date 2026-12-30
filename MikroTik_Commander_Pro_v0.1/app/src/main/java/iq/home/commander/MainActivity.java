@@ -67,8 +67,12 @@ public class MainActivity extends Activity {
     final Winbox winbox = new Winbox(this);
     final Style look = new Style(this);
     final Plus plus = new Plus(this);
+    final Nav nav = new Nav(this);
+    final Backup backup = new Backup(this);
+    final Problems problems = new Problems(this);
+    private Sheet.Swipe swipe;
     private ScrollView scroller;
-    private int tab;
+    int tab;
     private String lastTitle = "";
     SharedPreferences prefs;
     LinearLayout body;
@@ -114,11 +118,31 @@ public class MainActivity extends Activity {
     @Override protected void onStop() { super.onStop(); plus.stopped(); }
     @Override protected void onStart() { super.onStart(); plus.started(); }
 
+    /** السحب يميناً ويساراً يقلب بين أقسام القائمة، ويرجع من الشاشات الداخلية. */
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent e) {
+        if (swipe == null) swipe = new Sheet.Swipe(this);
+        int way = swipe.feed(e, getWindow().getDecorView());
+        if (way != 0 && logged && !plus.locked && !arrange.busy() && !onNav(e)) {
+            Sheet.cancel(super::dispatchTouchEvent, e);
+            nav.swipe(way);
+            return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+
+    private boolean onNav(android.view.MotionEvent e) {
+        if (nav.bar == null) return false;
+        android.graphics.Rect r = new android.graphics.Rect();
+        return nav.bar.getGlobalVisibleRect(r) && r.contains((int) e.getX(), (int) e.getY());
+    }
+
     @Override
     public void onBackPressed() {
         if (plus.locked) { moveTaskToBack(true); return; }
         if (stack.size() > 1) {
             stack.remove(stack.size() - 1);
+            if (stack.size() == 1) tab = 0;
             stack.get(stack.size() - 1).run();
         } else super.onBackPressed();
     }
@@ -126,6 +150,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int code, int result, android.content.Intent data) {
         if (code == Insights.SAVE && result == RESULT_OK && data != null) insights.write(data.getData());
+        if ((code == Backup.SAVE || code == Backup.LOAD) && result == RESULT_OK && data != null) backup.result(code, data.getData());
         if ((code == NasFiles.DOWN || code == NasFiles.UP) && result == RESULT_OK && data != null) files.result(code, data.getData());
     }
 
@@ -182,8 +207,8 @@ public class MainActivity extends Activity {
         body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.setPadding(dp(16), dp(14), dp(16), dp(24));
         s.addView(body);
-        page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
-        if (logged) page.addView(navBar());
+        if (logged) nav.attach(page, s);
+        else page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
         TextView head = text(title.replace("◈ ", ""), 24, color(3));
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
@@ -201,35 +226,6 @@ public class MainActivity extends Activity {
         android.graphics.drawable.Drawable d = getDrawable(R.drawable.app_icon);
         d.setBounds(0, 0, size, size);
         return d;
-    }
-
-    private View navBar() {
-        LinearLayout bar = new LinearLayout(this);
-        bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        bar.setBackgroundColor(color(1));
-        bar.setPadding(dp(4), dp(8), dp(4), dp(8));
-        String[] names = {"الرئيسية", "الأقسام", "الأجهزة", "الإعدادات"}, icons = {"🏠", "🔲", "📱", "⚙"};
-        Runnable[] to = {this::home, this::sections, extras::devices, this::settingsPage};
-        for (int i = 0; i < names.length; i++) {
-            Runnable target = to[i];
-            int index = i;
-            TextView t = new TextView(this);
-            t.setText(names[i]);
-            t.setGravity(android.view.Gravity.CENTER);
-            t.setTextColor(tab == i ? color(2) : color(4));
-            t.setTextSize(11 * zoom());
-            t.setCompoundDrawablesWithIntrinsicBounds(null, Ui.badge(icons[i], dp(34)), null, null);
-            t.setPadding(0, dp(4), 0, dp(4));
-            t.setBackground(Ui.ripple(Ui.box(tab == i ? color(2) & 0x22ffffff : 0, 0, dp(20))));
-            t.setOnClickListener(v -> {
-                tab = index;
-                stack.clear();
-                stack.add(this::home);
-                if (index == 0) refresh(); else open(target);
-            });
-            bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        return bar;
     }
 
     /** تبديل بين الوضع الداكن والفاتح، ويتذكر آخر ثيم لكل وضع. */
@@ -258,6 +254,8 @@ public class MainActivity extends Activity {
         card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
         card("⚙️ بيانات التطبيق\nمسح السجل والمفاتيح", color(3), () -> open(assistant::settings));
         plus.lockCard();
+        card("🧭 القائمة السفلية\nالإطار والألوان والمكان والترتيب", color(3), () -> open(nav::screen));
+        backup.card();
         button("خروج", DANGER, () -> { api.pass = ""; logged = false; stack.clear(); open(this::login); });
     }
 
@@ -351,7 +349,7 @@ public class MainActivity extends Activity {
 
     void message(String title, String m) {
         if (isFinishing()) return;
-        new AlertDialog.Builder(this).setTitle(title).setMessage(m).setPositiveButton("تم", null)
+        new Sheet(this).setTitle(title).setMessage(m).setPositiveButton("تم", null)
             .setNeutralButton("نسخ", (d, w) -> copy(m)).show();
     }
 
@@ -416,7 +414,7 @@ public class MainActivity extends Activity {
             String warn = api.pin.isEmpty()
                 ? "أول اتصال HTTPS بهذا الراوتر. تأكد أنك على شبكتك ثم وافق."
                 : "⚠️ تغيّرت شهادة الراوتر! قد يكون أحد يتنصت. لا توافق إلا إذا غيّرت الشهادة بنفسك.";
-            new AlertDialog.Builder(this).setTitle("شهادة الراوتر").setMessage(warn + "\n\nSHA-256:\n" + fp)
+            new Sheet(this).setTitle("شهادة الراوتر").setMessage(warn + "\n\nSHA-256:\n" + fp)
                 .setNegativeButton("رفض", null)
                 .setPositiveButton("أثق بها", (d, w) -> {
                     api.pin = fp;
@@ -436,7 +434,7 @@ public class MainActivity extends Activity {
     /** نسخة احتياطية واحدة باسم فيه الوقت قبل أول تغيير في كل جلسة، فلا تُكتب فوق القديمة. */
     void change(String what, String method, String path, String json, Done done) {
         String note = backedUp ? "" : "\n\nستُحفظ نسخة احتياطية على الراوتر أولاً.";
-        new AlertDialog.Builder(this).setTitle("تأكيد التغيير")
+        new Sheet(this).setTitle("تأكيد التغيير")
             .setMessage(what + note + "\n\n⚠️ تعطيل الواجهة أو القاعدة التي تتصل من خلالها يقطع اتصالك.")
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("نفّذ", (d, w) -> {
@@ -453,7 +451,7 @@ public class MainActivity extends Activity {
             : danger ? "⛔ أمر خطر: قد يحذف أو يوقف شيئاً أو يقطع اتصالك."
             : "⚠️ هذا الأمر يغير إعدادات الراوتر.";
         if (!readOnly && !backedUp) level += "\nستُحفظ نسخة احتياطية على الراوتر أولاً.";
-        new AlertDialog.Builder(this).setTitle(readOnly ? "قبل التنفيذ" : "تحذير")
+        new Sheet(this).setTitle(readOnly ? "قبل التنفيذ" : "تحذير")
             .setMessage(level + "\n\n💡 ماذا يعمل:\n" + why + "\n\nالأمر:\n" + script)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("نفّذ", (d, w) -> run(script, readOnly)).show();
@@ -530,6 +528,7 @@ public class MainActivity extends Activity {
             vault.load(n, secret -> { p.setText(secret); enter.performClick(); });
         });
         savedRouters(h, u);
+        backup.restoreCard();
         button("🗄 أدوات NAS بدون الراوتر", color(4), () -> open(nas::screen));
         button("🎓 دليل ودروس", color(4), () -> open(extras::lessons));
         button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
@@ -540,7 +539,7 @@ public class MainActivity extends Activity {
     }
 
     void themes() {
-        new AlertDialog.Builder(this).setTitle("اختر الثيم").setItems(THEME_NAMES, (d, w) -> {
+        new Sheet(this).setTitle("اختر الثيم").setItems(THEME_NAMES, (d, w) -> {
             theme = w;
             prefs.edit().putString("t", String.valueOf(w)).apply();
             setTheme(DARK[w] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
@@ -576,6 +575,7 @@ public class MainActivity extends Activity {
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
         button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
         tiles("🎨 المظهر", () -> open(look::screen), "✨ الإطار", look::nextMode);
+        button("🧯 مشاكل شائعة: بطء، واي فاي، لاك", color(4), () -> open(problems::screen));
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
         insights.newDevices(fresh);
@@ -650,7 +650,7 @@ public class MainActivity extends Activity {
     }
 
     private void choose(String title, String key, String... names) {
-        new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, pref(key), (d, w) -> {
+        new Sheet(this).setTitle(title).setSingleChoiceItems(names, pref(key), (d, w) -> {
             d.dismiss();
             arrange.confirm(title + ": يتغير من «" + names[pref(key)] + "» إلى «" + names[w] + "».",
                 () -> prefs.edit().putString(key, String.valueOf(w)).apply());
@@ -676,7 +676,7 @@ public class MainActivity extends Activity {
         EditText name = new EditText(this);
         name.setHint("اسم الراوتر، مثل البيت");
         if (r.length > 2) name.setText(r[2]);
-        new AlertDialog.Builder(this).setTitle(r[0]).setView(name)
+        new Sheet(this).setTitle(r[0]).setView(name)
             .setPositiveButton("حفظ الاسم", (d, w) -> {
                 String n = name.getText().toString().replaceAll("[\t\n]", " ").trim();
                 replaceRouter(line, r[0] + "\t" + r[1] + (n.isEmpty() ? "" : "\t" + n));
@@ -844,7 +844,7 @@ public class MainActivity extends Activity {
             }
             names.add("🗑 حذف");
         }
-        new AlertDialog.Builder(this).setItems(names.toArray(new String[0]), (d, w) -> {
+        new Sheet(this).setItems(names.toArray(new String[0]), (d, w) -> {
             String n = names.get(w);
             Done ok = r -> { Toast.makeText(this, "تم ✅", Toast.LENGTH_SHORT).show(); refresh(); };
             String item = path + "/" + id, tag = "app-block-" + mac;
@@ -876,7 +876,7 @@ public class MainActivity extends Activity {
             names = new String[]{"الداخل للراوتر", "المار عبر الراوتر", "الخارج من الراوتر"};
         } else return;
         e.setFocusable(false);
-        e.setOnClickListener(x -> new AlertDialog.Builder(this).setTitle(label(key))
+        e.setOnClickListener(x -> new Sheet(this).setTitle(label(key))
             .setItems(names, (d, w) -> e.setText(values[w])).show());
     }
 
@@ -908,7 +908,7 @@ public class MainActivity extends Activity {
         form.addView(free);
         ScrollView s = new ScrollView(this);
         s.addView(form);
-        new AlertDialog.Builder(this).setTitle(o == null ? "إضافة: " + t.name : "تعديل: " + t.name).setView(s)
+        new Sheet(this).setTitle(o == null ? "إضافة: " + t.name : "تعديل: " + t.name).setView(s)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("متابعة", (d, w) -> {
                 try {

@@ -92,7 +92,7 @@ final class Assistant {
     }
 
     private void forget(String key, String what) {
-        new android.app.AlertDialog.Builder(a).setTitle("تأكيد")
+        new Sheet(a).setTitle("تأكيد")
             .setMessage("سيتم مسح " + what + ".")
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("امسح", (d, w) -> a.prefs.edit().remove(key).apply()).show();

@@ -27,6 +27,8 @@ final class Arrange {
     private String[] labels;
     private Runnable[] targets;
     private String selected;
+    /** زر محدد يُسحب، فلا يعمل تقليب الصفحات. */
+    boolean busy() { return selected != null && board != null && board.isShown(); }
     private final List<String> history = new ArrayList<>();
     private final java.util.Map<String, String> values = new java.util.HashMap<>();
     private Board board;
@@ -174,7 +176,7 @@ final class Arrange {
         for (Item i : items) if (i.hidden) off.add(i);
         String[] names = new String[off.size()];
         for (int n = 0; n < names.length; n++) names[n] = off.get(n).key;
-        new AlertDialog.Builder(a).setTitle("اختر زراً لإظهاره").setItems(names, (d, w) -> {
+        new Sheet(a).setTitle("اختر زراً لإظهاره").setItems(names, (d, w) -> {
             String before = encode(items);
             Item i = off.get(w);
             int bottom = 0;
@@ -195,7 +197,7 @@ final class Arrange {
 
     /** رسالة تشرح التغيير، ولا يُطبق إلا بالموافقة. */
     void confirm(String why, Runnable yes) {
-        new AlertDialog.Builder(a).setTitle("تأكيد التغيير").setMessage(why)
+        new Sheet(a).setTitle("تأكيد التغيير").setMessage(why)
             .setNegativeButton("إلغاء", null)
             .setPositiveButton("طبّق", (d, w) -> {
                 yes.run();
@@ -416,7 +418,7 @@ final class Arrange {
             settle(items, active);
             requestLayout();
             String snapshot = before;
-            new AlertDialog.Builder(a).setTitle("تأكيد التغيير")
+            new Sheet(a).setTitle("تأكيد التغيير")
                 .setMessage("«" + active.key + "»: المكان والحجم الجديد (" + active.w + "×" + active.h + "). تثبته؟")
                 .setPositiveButton("طبّق", (d, w) -> { commit(snapshot, items); a.refresh(); })
                 .setNegativeButton("إلغاء", (d, w) -> a.refresh())

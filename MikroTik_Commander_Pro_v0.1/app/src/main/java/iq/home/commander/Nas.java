@@ -149,7 +149,7 @@ final class Nas {
     private static String text(EditText e) { return e.getText().toString().trim(); }
 
     private void confirm(String what, Runnable r) {
-        new AlertDialog.Builder(a).setTitle("تأكيد").setMessage(what).setNegativeButton("إلغاء", null)
+        new Sheet(a).setTitle("تأكيد").setMessage(what).setNegativeButton("إلغاء", null)
             .setPositiveButton("نفّذ", (d, w) -> r.run()).show();
     }
 

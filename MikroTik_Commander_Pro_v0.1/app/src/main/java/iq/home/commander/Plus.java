@@ -50,7 +50,7 @@ final class Plus {
     void schedule(String mac, String name) {
         String tag = "app-time-" + mac;
         String clear = "/system scheduler remove [find where name~\"^" + tag + "\"]; ";
-        new AlertDialog.Builder(a).setTitle("جدولة: " + name)
+        new Sheet(a).setTitle("جدولة: " + name)
             .setItems(new String[]{"⏸ إيقاف لمدة ساعة", "⏸ إيقاف لمدة 3 ساعات", "🌙 إيقاف كل ليلة", "✖ إلغاء الجدولة"}, (d, w) -> {
                 String block = a.blockScript(mac).replace("app-block-" + mac, tag);
                 if (w < 2) {
@@ -71,7 +71,7 @@ final class Plus {
         to.setHint("إلى (مثل 07:00)");
         box.addView(from);
         box.addView(to);
-        new AlertDialog.Builder(a).setTitle("كل ليلة").setView(box).setNegativeButton("إلغاء", null)
+        new Sheet(a).setTitle("كل ليلة").setView(box).setNegativeButton("إلغاء", null)
             .setPositiveButton("متابعة", (d, w) -> {
                 String f = from.getText().toString().trim(), t = to.getText().toString().trim();
                 String ok = "([01]?\\d|2[0-3]):[0-5]\\d";
@@ -155,7 +155,7 @@ final class Plus {
             JSONArray l = new JSONArray(r);
             String[] names = new String[l.length()];
             for (int i = 0; i < names.length; i++) names[i] = l.getJSONObject(i).optString("name");
-            new AlertDialog.Builder(a).setTitle("منفذ المزود").setItems(names, (d, w) -> {
+            new Sheet(a).setTitle("منفذ المزود").setItems(names, (d, w) -> {
                 a.prefs.edit().putString("wan", names[w]).apply();
                 a.refresh();
             }).show();
@@ -183,7 +183,7 @@ final class Plus {
         EditText pass = new EditText(a);
         pass.setHint("كلمة سر النسخة (اتركها فارغة إذا ماكو)");
         pass.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        new AlertDialog.Builder(a).setTitle("⛔ استرجاع " + name)
+        new Sheet(a).setTitle("⛔ استرجاع " + name)
             .setMessage("كل الإعدادات الحالية تنمسح وتحل محلها هذه النسخة، والإنترنت ينقطع لدقائق. استرجع فقط نسخة من هذا الراوتر نفسه.")
             .setView(pass).setNegativeButton("إلغاء", null)
             .setPositiveButton("استرجع", (d, w) -> {

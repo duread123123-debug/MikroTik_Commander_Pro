@@ -140,7 +140,7 @@ final class Wifi {
         p.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
         box.addView(s);
         box.addView(p);
-        new AlertDialog.Builder(a).setTitle(title).setView(box).setNegativeButton("إلغاء", null)
+        new Sheet(a).setTitle(title).setView(box).setNegativeButton("إلغاء", null)
             .setPositiveButton("متابعة", (d, w) -> {
                 String n = s.getText().toString().trim(), k = p.getText().toString();
                 if (n.isEmpty() || k.length() < 8 || k.length() > 63) { a.message("خطأ", "الاسم مطلوب والرمز من 8 إلى 63 حرفاً"); return; }
@@ -160,7 +160,7 @@ final class Wifi {
             ImageView v = new ImageView(a);
             v.setImageBitmap(b);
             v.setAdjustViewBounds(true);
-            new AlertDialog.Builder(a).setTitle(title).setView(v).setPositiveButton("تم", null).show();
+            new Sheet(a).setTitle(title).setView(v).setPositiveButton("تم", null).show();
         } catch (Exception e) {
             a.message("خطأ", String.valueOf(e.getMessage()));
         }

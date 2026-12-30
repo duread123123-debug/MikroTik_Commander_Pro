@@ -36,7 +36,7 @@ final class SafeMode {
     }
 
     private void confirm(String why, Runnable yes) {
-        new android.app.AlertDialog.Builder(a).setTitle("تحذير").setMessage(why)
+        new Sheet(a).setTitle("تحذير").setMessage(why)
             .setNegativeButton("إلغاء", null).setPositiveButton("متابعة", (d, w) -> yes.run()).show();
     }
 
@@ -51,7 +51,7 @@ final class SafeMode {
             close();
             if (seen == null) { a.message("تعذر الدخول", "تأكد أن SSH مفعل وأن المستخدم له صلاحية ssh.\n\n" + error); return; }
             String fp = seen;
-            new android.app.AlertDialog.Builder(a).setTitle("مفتاح SSH للراوتر")
+            new Sheet(a).setTitle("مفتاح SSH للراوتر")
                 .setMessage((pin.isEmpty() ? "أول اتصال. تأكد أنك على شبكتك." : "⚠️ المفتاح تغير! لا توافق إلا إذا كنت أنت من غيره.") + "\n\n" + fp)
                 .setNegativeButton("رفض", null)
                 .setPositiveButton("أثق به", (d, w) -> { a.prefs.edit().putString("rkey:" + ip, fp).apply(); enter(); }).show();
