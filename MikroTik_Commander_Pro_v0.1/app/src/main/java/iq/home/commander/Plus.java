@@ -203,6 +203,11 @@ final class Plus {
 
     private void pingLoop(int g, TextView view, List<Integer> past) {
         if (g != a.gen || a.isFinishing() || a.isDestroyed()) return;
+        // التطبيق بالخلفية: لا نطلب شيئاً
+        if (a.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE) {
+            view.postDelayed(() -> pingLoop(g, view, past), 2000);
+            return;
+        }
         a.task(() -> a.api.call("POST", "ping", "{\"address\":\"1.1.1.1\",\"count\":\"1\"}"), r -> {
             String time = new JSONArray(r).getJSONObject(0).optString("time");
             Matcher m = Pattern.compile("(?:(\\d+)s)?(?:(\\d+)ms)?(?:\\d+us)?").matcher(time);
@@ -234,6 +239,11 @@ final class Plus {
 
     private void nasLoop(int g, TextView view, java.util.Set<String> seen, boolean first) {
         if (g != a.gen || a.isFinishing() || a.isDestroyed()) return;
+        // التطبيق بالخلفية: لا نطلب شيئاً
+        if (a.getWindow().getDecorView().getWindowVisibility() != android.view.View.VISIBLE) {
+            view.postDelayed(() -> nasLoop(g, view, seen, first), 2000);
+            return;
+        }
         a.task(() -> {
             Session s = a.nas.session();
             try {
@@ -304,6 +314,7 @@ final class Plus {
     void lock() {
         locked = true;
         a.gen++;
+        Sheet.closeAll();
         LinearLayout page = new LinearLayout(a);
         page.setGravity(android.view.Gravity.CENTER);
         page.setBackgroundColor(a.color(0));
