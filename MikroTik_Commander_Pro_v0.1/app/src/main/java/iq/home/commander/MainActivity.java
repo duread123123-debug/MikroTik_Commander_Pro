@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
     final Explorer explorer = new Explorer(this);
     final Assistant assistant = new Assistant(this);
     final SafeMode safe = new SafeMode(this);
+    final Arrange arrange = new Arrange(this);
     final Winbox winbox = new Winbox(this);
     private int tab;
     SharedPreferences prefs;
@@ -166,7 +167,8 @@ public class MainActivity extends Activity {
 
     void settingsPage() {
         screen("الإعدادات", "ضبط التطبيق والراوتر");
-        card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), this::toggleTheme);
+        card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), () -> arrange.confirm("يتبدل مظهر التطبيق كله بين الداكن والفاتح.", this::toggleTheme));
+        card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> arrange.editor(homeLabels(), homeTargets())));
         card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
         card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "قائمة", "مربعات"));
         card("🔠 حجم الخط\nصغّر أو كبّر الكتابة", color(3), () -> choose("حجم الخط", "zoom", "عادي", "صغير", "أصغر", "كبير"));
@@ -482,16 +484,7 @@ public class MainActivity extends Activity {
             memGauge.set(mem);
             Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(46), false);
         });
-        String[] labels = {
-            "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
-        Runnable[] targets = {
-            extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons};
-        if (pref("layout") == 0) {
-            for (int i = 0; i < labels.length; i++) {
-                Runnable target = targets[i];
-                card(labels[i], color(3), () -> open(target));
-            }
-        } else grid(labels, targets);
+        arrange.show(homeLabels(), homeTargets());
     }
 
     /** زرّان متجاوران. */
@@ -523,40 +516,19 @@ public class MainActivity extends Activity {
 
     float zoom() { return new float[]{1f, 0.85f, 0.75f, 1.15f}[pref("zoom") % 4]; }
 
-    /** مربعات، ثلاثة بكل سطر. */
-    private void grid(String[] labels, Runnable[] targets) {
-        LinearLayout row = null;
-        for (int i = 0; i < labels.length; i++) {
-            if (i % 3 == 0) {
-                row = new LinearLayout(this);
-                row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-                body.addView(row);
-            }
-            String[] part = Ui.split(labels[i].split("\\n")[0]);
-            Runnable target = targets[i];
-            TextView t = new TextView(this);
-            t.setText(part[1]);
-            t.setTextColor(color(3));
-            t.setTextSize(13 * zoom());
-            t.setGravity(android.view.Gravity.CENTER);
-            t.setCompoundDrawablesRelativeWithIntrinsicBounds(null, Ui.badge(part[0], dp(40)), null, null);
-            t.setCompoundDrawablePadding(dp(6));
-            t.setPadding(dp(4), dp(12), dp(4), dp(10));
-            t.setBackground(Ui.ripple(Ui.box(color(1), color(2) & 0x33ffffff, dp(16))));
-            t.setOnClickListener(v -> open(target));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
-            p.setMargins(dp(4), dp(4), dp(4), dp(4));
-            row.addView(t, p);
-        }
-        // فراغات حتى تبقى المربعات بنفس العرض
-        for (int i = labels.length; i % 3 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+    private String[] homeLabels() {
+        return new String[]{"📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
+    }
+
+    private Runnable[] homeTargets() {
+        return new Runnable[]{extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons};
     }
 
     private void choose(String title, String key, String... names) {
         new AlertDialog.Builder(this).setTitle(title).setSingleChoiceItems(names, pref(key), (d, w) -> {
-            prefs.edit().putString(key, String.valueOf(w)).apply();
             d.dismiss();
-            refresh();
+            arrange.confirm(title + ": يتغير من «" + names[pref(key)] + "» إلى «" + names[w] + "».",
+                () -> prefs.edit().putString(key, String.valueOf(w)).apply());
         }).show();
     }
 
