@@ -69,6 +69,7 @@ public class MainActivity extends Activity {
     final Plus plus = new Plus(this);
     final SmartSearch smart = new SmartSearch(this);
     final Guide guide = new Guide(this);
+    final AiHelp ai = new AiHelp(this);
     final Nav nav = new Nav(this);
     final Backup backup = new Backup(this);
     final Problems problems = new Problems(this);
