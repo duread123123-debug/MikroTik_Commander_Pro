@@ -17,9 +17,10 @@ final class Guide {
             a.refresh();
             // ماكو خطوات محلية: نسأل الذكاء الاصطناعي مباشرة
             if (!question.isEmpty() && GuideData.find(question).isEmpty()
-                    && a.smart.commands(GuideData.words(question), 5).isEmpty()) a.ai.ask(question);
+                    && a.coach.find(question).isEmpty()) a.ai.ask(question);
         });
         if (question.isEmpty()) {
+            a.button("💡 أفكار جاهزة وكل الأدوات", a.color(2), () -> a.open(a.coach::ideas));
             a.text("أو اختر من هاي", 17, a.color(3));
             for (GuideData.Task t : GuideData.ALL) a.card(t.title, a.color(3), () -> a.open(() -> task(t)));
             return;
@@ -37,7 +38,10 @@ final class Guide {
             for (SmartSearch.Found f : commands)
                 a.card((f.cmd.readOnly ? "🔍 " : "⚡ ") + f.cmd.title, a.color(2), () -> a.open(() -> command(f)));
         }
-        if (found.isEmpty() && commands.isEmpty())
+        List<SmartSearch.Item> guides = a.coach.find(question);
+        if (!guides.isEmpty()) a.text("شرح الأدوات والأوامر", 17, a.color(3));
+        for (SmartSearch.Item i : guides) a.coach.card(i);
+        if (found.isEmpty() && commands.isEmpty() && guides.isEmpty())
             a.card("ما عرفت المطلوب. اكتبها بكلمات أبسط، مثل: حجب جهاز، نسخة احتياطية، النت بطيء.", a.color(4), null);
         a.button("✨ ما فادك؟ اسأل Claude / Gemini", a.color(2), () -> a.ai.ask(question));
         a.button("🔎 دور بكل أدوات التطبيق", a.color(4), () -> a.open(a::search));

@@ -9,7 +9,7 @@ final class SmartSearch {
     private static final String[] KINDS = {"الكل", "الأدوات", "الأقسام", "الأوامر"};
     private static final String[] QUICK = {"تنبيه", "واي فاي", "حماية", "حجب", "سرعة", "نسخة احتياطية", "VPN", "مراقبة"};
 
-    private static final class Item {
+    static final class Item {
         final int kind; final String title, desc, t, b; final Runnable open; int score; boolean dialog; Found found;
         Item(int kind, String title, String desc, String extra, Runnable open) {
             this.kind = kind; this.title = title; this.desc = desc; this.open = open;
@@ -131,7 +131,7 @@ final class SmartSearch {
         return out;
     }
 
-    private List<Item> build() {
+    List<Item> build() {
         List<Item> l = new ArrayList<>();
         tool(l, "🔔 تنبيهات الراوتر والويدجت", "جهاز جديد، انقطاع، حرارة، تحديث", "اشعارات", () -> RouterWatch.setup(a));
         l.get(0).dialog = true;
