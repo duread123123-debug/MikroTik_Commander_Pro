@@ -32,9 +32,9 @@ public class MainActivity extends Activity {
     static final String[] THEME_NAMES = {"ليلي أزرق", "أسود AMOLED", "فاتح", "زمردي", "بنفسجي"};
     static final boolean[] DARK = {true, true, false, true, true};
     static final int[][] COLORS = {
-        {0xff0b1220, 0xff172338, 0xff38bdf8, 0xfff1f5f9, 0xff94a3b8},
+        {0xff040b1f, 0xff0e1c40, 0xff3b9dff, 0xffffffff, 0xff93a9d1},
         {0xff000000, 0xff121212, 0xff22d3ee, 0xffffffff, 0xff9ca3af},
-        {0xfff3f5f9, 0xffffffff, 0xff1d4ed8, 0xff111827, 0xff5b6473},
+        {0xffeef4ff, 0xffffffff, 0xff1667e8, 0xff0f1b33, 0xff66779a},
         {0xff06140f, 0xff0f261d, 0xff34d399, 0xffecfdf5, 0xff8fb8a8},
         {0xff130f22, 0xff211a38, 0xffa78bfa, 0xfff5f3ff, 0xffa59fc0}};
     static final int DANGER = 0xffef4444, WARN = 0xfff59e0b, OK = 0xff22c55e;
@@ -97,16 +97,77 @@ public class MainActivity extends Activity {
 
     void screen(String title, String subtitle) {
         gen++;
+        getWindow().setStatusBarColor(color(0));
+        getWindow().setNavigationBarColor(color(0));
+        if (android.os.Build.VERSION.SDK_INT >= 23) getWindow().getDecorView().setSystemUiVisibility(DARK[theme] ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setBackground(Ui.gradient(color(0), DARK[theme] ? color(1) : 0xffdde9ff, 0));
         ScrollView s = new ScrollView(this);
-        s.setBackgroundColor(color(0));
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        body.setPadding(dp(16), dp(36), dp(16), dp(40));
+        body.setPadding(dp(16), dp(14), dp(16), dp(24));
         s.addView(body);
-        setContentView(s);
-        text(title, 24, color(2));
+        page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (logged) page.addView(navBar());
+        setContentView(page);
+        TextView brand = text("MikroTik Commander Pro", 13, color(2));
+        brand.setCompoundDrawablesRelative(Ui.logo(dp(30)), null, null, null);
+        brand.setCompoundDrawablePadding(dp(8));
+        text(title.replace("◈ ", ""), 26, color(2)).setTypeface(null, 1);
         if (!subtitle.isEmpty()) text(subtitle, 14, color(4));
+    }
+
+    private View navBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        bar.setBackground(Ui.box(color(1), color(2) & 0x44ffffff, dp(18)));
+        String[] names = {"🏠\nالرئيسية", "🔲\nالأقسام", "📱\nالأجهزة", "⚙️\nالإعدادات"};
+        Runnable[] to = {this::home, this::sections, extras::devices, this::settingsPage};
+        for (int i = 0; i < names.length; i++) {
+            Runnable target = to[i];
+            TextView t = new TextView(this);
+            t.setText(names[i]);
+            t.setGravity(android.view.Gravity.CENTER);
+            t.setTextColor(color(3));
+            t.setTextSize(12);
+            t.setPadding(0, dp(8), 0, dp(8));
+            t.setBackground(Ui.ripple(Ui.box(0, 0, dp(14))));
+            t.setOnClickListener(v -> {
+                stack.clear();
+                stack.add(this::home);
+                if (names[0].contentEquals(t.getText())) refresh(); else open(target);
+            });
+            bar.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        return bar;
+    }
+
+    /** تبديل بين الوضع الداكن والفاتح. */
+    void toggleTheme() {
+        theme = DARK[theme] ? 2 : 0;
+        prefs.edit().putString("t", String.valueOf(theme)).apply();
+        setTheme(DARK[theme] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
+        refresh();
+    }
+
+    void sections() {
+        screen("جميع الأقسام", "اختر القسم لبدء الإدارة");
+        card("🗂 كل قوائم الراوتر\nمقروءة من جهازك وإصدارك", color(3), () -> open(() -> explorer.menu("")));
+        card("📚 مكتبة الأوامر\nأوامر جاهزة بشرح عربي", color(3), () -> open(explorer::library));
+        for (ToolsHelper.Group g : ToolsHelper.GROUPS)
+            card(g.icon + " " + g.name + "\n" + g.desc, color(3), () -> open(() -> group(g)));
+    }
+
+    void settingsPage() {
+        screen("الإعدادات", "ضبط التطبيق والراوتر");
+        card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), this::toggleTheme);
+        card("🎨 ألوان أخرى\n" + THEME_NAMES[theme], color(3), this::themes);
+        card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
+        card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
+        card("⚙️ بيانات التطبيق\nمسح السجل والمفاتيح", color(3), () -> open(assistant::settings));
+        button("خروج", DANGER, () -> { api.pass = ""; logged = false; stack.clear(); open(this::login); });
     }
 
     TextView text(String s, int size, int col) {
@@ -128,22 +189,37 @@ public class MainActivity extends Activity {
 
     TextView card(String s, int col, Runnable click) {
         TextView t = text(s, 15, col);
-        t.setBackground(shape(color(1)));
-        t.setPadding(dp(16), dp(14), dp(16), dp(14));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        boolean themed = col == color(2) || col == color(3) || col == color(4);
+        Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(46), click != null);
+        android.graphics.drawable.Drawable back = Ui.box(color(1), color(2) & 0x33ffffff, dp(18));
+        t.setBackground(click != null ? Ui.ripple(back) : back);
+        t.setPadding(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(5), 0, dp(5));
         t.setLayoutParams(p);
         if (click != null) t.setOnClickListener(v -> click.run());
         return t;
     }
 
+    /** زر برمز يظهر كبطاقة، وبدون رمز يظهر زراً متدرجاً. */
     Button button(String s, int fill, Runnable r) {
         Button b = new Button(this);
-        b.setText(s);
         b.setAllCaps(false);
-        b.setTextColor(DARK[theme] ? 0xff04121c : 0xffffffff);
-        b.setBackground(shape(fill));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        b.setStateListAnimator(null);
+        boolean tile = Ui.split(s)[0] != null && fill != DANGER && fill != OK;
+        if (tile) {
+            Ui.decorate(b, s, color(3), color(4), dp(46), true);
+            b.setBackground(Ui.ripple(Ui.box(color(1), color(2) & 0x33ffffff, dp(18))));
+            b.setPadding(dp(14), dp(12), dp(14), dp(12));
+        } else {
+            b.setText(s);
+            b.setTextSize(16);
+            boolean soft = fill == color(4);
+            b.setTextColor(soft ? color(3) : 0xffffffff);
+            b.setBackground(Ui.ripple(soft ? Ui.box(color(1), color(4) & 0x66ffffff, dp(18))
+                : fill == color(2) ? Ui.gradient(0xff2f8bff, 0xff1259d6, dp(18)) : Ui.box(fill, 0, dp(18))));
+        }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(5), 0, dp(5));
         b.setLayoutParams(p);
         b.setOnClickListener(v -> r.run());
@@ -158,6 +234,11 @@ public class MainActivity extends Activity {
         e.setText(value);
         e.setTextColor(color(3));
         e.setHintTextColor(color(4));
+        e.setBackground(Ui.box(color(1), color(2) & 0x55ffffff, dp(14)));
+        e.setPadding(dp(14), dp(14), dp(14), dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, dp(5), 0, dp(5));
+        e.setLayoutParams(lp);
         body.addView(e);
         return e;
     }
@@ -299,16 +380,24 @@ public class MainActivity extends Activity {
     // ───── الشاشات ─────
     void login() {
         logged = false;
-        screen("◈ MikroTik Commander Pro", "لوحة تحكم عربية للراوتر");
-        EditText h = field("IP الراوتر", api.host), u = field("اسم المستخدم", api.user), p = field("كلمة المرور", api.pass);
+        screen("تسجيل الدخول", "اتصل بالراوتر لإدارة شبكتك");
+        android.widget.ImageView big = new android.widget.ImageView(this);
+        big.setImageDrawable(Ui.logo(dp(96)));
+        body.addView(big, 1, new LinearLayout.LayoutParams(-1, dp(120)));
+        text("عنوان الراوتر", 15, color(3));
+        EditText h = field("192.168.88.1", api.host);
+        text("اسم المستخدم", 15, color(3));
+        EditText u = field("اسم دخول المدير", api.user);
+        text("كلمة السر", 15, color(3));
+        EditText p = field("كلمة سر الراوتر", api.pass);
         p.setInputType(129);
         android.widget.CheckBox remember = new android.widget.CheckBox(this);
         remember.setText("احفظ كلمة المرور بالبصمة");
         remember.setTextColor(color(3));
         if (Vault.available()) body.addView(remember);
         Button[] mode = new Button[1];
-        mode[0] = button(modeName(), color(4), () -> { api.https = !api.https; mode[0].setText(modeName()); });
-        Button enter = button("دخول", color(2), () -> {
+        mode[0] = button(modeName(), color(4), () -> { api.https = !api.https; Ui.decorate(mode[0], modeName(), color(3), color(4), dp(46), true); });
+        Button enter = button("الدخول وإدارة الراوتر", color(2), () -> {
             String host = h.getText().toString().trim();
             api.host = host;
             api.user = u.getText().toString().trim();
@@ -331,7 +420,7 @@ public class MainActivity extends Activity {
         });
         button("🗄 أدوات NAS بدون الراوتر", color(4), () -> open(nas::screen));
         button("🎓 دليل ودروس", color(4), () -> open(extras::lessons));
-        button("🎨 الثيم: " + THEME_NAMES[theme], color(4), this::themes);
+        button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
     }
 
     String modeName() {
@@ -361,22 +450,20 @@ public class MainActivity extends Activity {
             status.setText(o.optString("board-name") + "  •  RouterOS " + o.optString("version")
                 + "\nالمعالج " + bar(cpu) + "\nالذاكرة " + bar(mem) + "\nمدة التشغيل: " + o.optString("uptime"));
         });
-        tiles("📱 الأجهزة", () -> open(extras::devices), "📊 مراقبة حية", () -> open(extras::traffic));
-        tiles("👷 فحص الشبكة", () -> open(extras::audit), "🗄 NAS", () -> open(nas::screen));
-        tiles("🔎 بحث", () -> open(this::search), "⌨️ الطرفية", () -> open(this::terminal));
-        tiles("⭐ المفضلة", () -> open(extras::favorites), "🎓 دليل", () -> open(extras::lessons));
-        button("📶 الواي فاي السهل", color(2), () -> open(wifi::screen));
-        tiles("📈 الاستهلاك", () -> open(insights::usage), "💾 حفظ الإعدادات", insights::backup);
-        button("🛡 الوصول من خارج البيت (WireGuard)", color(2), () -> open(vpn::screen));
-        button("🗂 كل قوائم الراوتر (من الجهاز)", color(2), () -> open(() -> explorer.menu("")));
-        tiles("🩺 تشخيص الإنترنت", () -> open(assistant::diagnose), "💾 أوامري", () -> open(assistant::mine));
-        tiles("🧰 إعدادات سريعة", () -> open(assistant::quick), "⚙️ إعدادات التطبيق", () -> open(assistant::settings));
-        button("📚 مكتبة الأوامر الجاهزة", color(2), () -> open(explorer::library));
-        text("الأقسام", 18, color(3));
-        for (ToolsHelper.Group g : ToolsHelper.GROUPS)
-            card(g.icon + "  " + g.name + "\n" + g.desc + " (" + g.tools.length + ")", color(3), () -> open(() -> group(g)));
-        button("🎨 الثيم: " + THEME_NAMES[theme], color(4), this::themes);
-        button("خروج", DANGER, () -> { api.pass = ""; stack.clear(); open(this::login); });
+        card("📱 الأجهزة\nكل المتصلين بالشبكة", color(3), () -> open(extras::devices));
+        card("📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", color(3), () -> open(extras::traffic));
+        card("👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", color(3), () -> open(extras::audit));
+        card("🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", color(3), () -> open(assistant::diagnose));
+        card("📶 الواي فاي السهل\nالاسم وكلمة السر", color(3), () -> open(wifi::screen));
+        card("⌨️ الطرفية\nكتابة الأوامر مباشرة", color(3), () -> open(this::terminal));
+        card("📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", color(3), () -> open(explorer::library));
+        card("🔎 بحث\nالبحث عن أي إعداد", color(3), () -> open(this::search));
+        card("⭐ المفضلة\nأدواتك الأكثر استعمالاً", color(3), () -> open(extras::favorites));
+        card("💾 أوامري\nالمحفوظة وآخر الأوامر", color(3), () -> open(assistant::mine));
+        card("📈 الاستهلاك\nاستهلاك الأجهزة", color(3), () -> open(insights::usage));
+        card("🛡 الوصول من الخارج\nWireGuard", color(3), () -> open(vpn::screen));
+        card("🗄 NAS\nإدارة جهاز التخزين", color(3), () -> open(nas::screen));
+        card("🎓 دليل\nشرح وتعليم", color(3), () -> open(extras::lessons));
     }
 
     /** زرّان متجاوران. */
