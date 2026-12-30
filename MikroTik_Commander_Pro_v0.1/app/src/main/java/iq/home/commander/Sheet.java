@@ -5,36 +5,10 @@ import android.content.Context;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 
-/** نافذة تنغلق بالسحب لليمين أو اليسار، ومعها أدوات معرفة حركة السحب. */
+/** نافذة حوار عادية، ومعها أدوات معرفة حركة السحب على الشاشة. */
 final class Sheet extends AlertDialog.Builder {
     Sheet(Context c) { super(c); }
-
-    @Override
-    public AlertDialog show() {
-        AlertDialog d = super.show();
-        Window w = d.getWindow();
-        if (w == null) return d;
-        Window.Callback real = w.getCallback();
-        Swipe swipe = new Swipe(w.getContext());
-        w.setCallback((Window.Callback) Proxy.newProxyInstance(Window.Callback.class.getClassLoader(),
-            new Class<?>[]{Window.Callback.class}, (proxy, method, args) -> {
-                if (method.getName().equals("dispatchTouchEvent")) {
-                    MotionEvent e = (MotionEvent) args[0];
-                    if (swipe.feed(e, w.getDecorView()) != 0) {
-                        cancel(real::dispatchTouchEvent, e);
-                        d.cancel();
-                        return true;
-                    }
-                }
-                try { return method.invoke(real, args); }
-                catch (InvocationTargetException x) { throw x.getCause(); }
-            }));
-        return d;
-    }
 
     /** نلغي اللمسة حتى لا تُحسب ضغطة على عنصر. */
     static void cancel(java.util.function.Predicate<MotionEvent> to, MotionEvent e) {

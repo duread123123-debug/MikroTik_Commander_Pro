@@ -134,7 +134,7 @@ final class Nav {
                         if (Math.hypot(dx, dy) > slop) { t.removeCallbacks(press); t.setPressed(false); }
                         return false;
                     }
-                    if (axis[0] == 0 && Math.hypot(dx, dy) > slop) axis[0] = Math.abs(dx) > Math.abs(dy) ? 1 : 2;
+                    if (axis[0] == 0 && Math.hypot(dx, dy) > 2 * slop) axis[0] = Math.abs(dy) > 1.5f * Math.abs(dx) ? 2 : 1;
                     if (axis[0] == 1) t.setTranslationX(dx);
                     if (axis[0] == 2) {
                         View root = (View) bar.getParent();
@@ -145,23 +145,38 @@ final class Nav {
                 case MotionEvent.ACTION_CANCEL:
                     t.removeCallbacks(press);
                     if (!held[0]) return false;
+                    held[0] = false;
                     t.setPressed(false);
                     t.setAlpha(1);
-                    if (axis[0] == 1) reorder(index, t.getLeft() + t.getWidth() / 2f + dx, t.getWidth());
-                    else if (axis[0] == 2) {
-                        View root = (View) bar.getParent();
-                        int y = (int) (1000 * bar.getTranslationY() / Math.max(1, root.getHeight() - bar.getHeight()));
-                        // قرب الحافة تلتصق بها
-                        if (y < 100) y = 0;
-                        if (y > 900) y = 1000;
-                        a.prefs.edit().putString("navY", String.valueOf(y)).apply();
-                        a.refresh();
-                    } else a.open(this::screen);
+                    t.setTranslationX(0);
+                    if (e.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        bar.setTranslationY(start[2]);
+                        return true;
+                    }
+                    // إعادة بناء الشاشة أثناء اللمس تُخرج من التطبيق، لذلك نؤجلها لما بعده
+                    int moved = axis[0];
+                    float center = t.getLeft() + t.getWidth() / 2f + dx, y = bar.getTranslationY();
+                    int width = t.getWidth();
+                    a.getWindow().getDecorView().post(() -> {
+                        if (moved == 1) reorder(index, center, width);
+                        else if (moved == 2) dock(y);
+                        else a.open(this::screen);
+                    });
                     return true;
                 default:
                     return held[0];
             }
         });
+    }
+
+    /** يثبت مكان القائمة، وقرب الحافة تلتصق بها. */
+    private void dock(float top) {
+        View root = (View) bar.getParent();
+        int y = (int) (1000 * top / Math.max(1, root.getHeight() - bar.getHeight()));
+        if (y < 100) y = 0;
+        if (y > 900) y = 1000;
+        a.prefs.edit().putString("navY", String.valueOf(y)).apply();
+        a.refresh();
     }
 
     private void reorder(int index, float center, int width) {
