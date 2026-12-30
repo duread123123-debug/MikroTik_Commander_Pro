@@ -54,6 +54,7 @@ public class MainActivity extends Activity {
     final Assistant assistant = new Assistant(this);
     final SafeMode safe = new SafeMode(this);
     final Arrange arrange = new Arrange(this);
+    final Widgets widgets = new Widgets(this);
     final Winbox winbox = new Winbox(this);
     private int tab;
     SharedPreferences prefs;
@@ -180,7 +181,7 @@ public class MainActivity extends Activity {
     void settingsPage() {
         screen("الإعدادات", "ضبط التطبيق والراوتر");
         card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), () -> arrange.confirm("يتبدل مظهر التطبيق كله بين الداكن والفاتح.", this::toggleTheme));
-        card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> arrange.editor(homeLabels(), homeTargets())));
+        card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> { arrange.editor(homeLabels(), homeTargets()); widgets.start(); }));
         card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
         card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "قائمة", "مربعات"));
         card("🔠 حجم الخط\nصغّر أو كبّر الكتابة", color(3), () -> choose("حجم الخط", "zoom", "عادي", "صغير", "أصغر", "كبير"));
@@ -500,6 +501,7 @@ public class MainActivity extends Activity {
             Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(46), false);
         });
         arrange.show(homeLabels(), homeTargets());
+        widgets.start();
     }
 
     /** زرّان متجاوران. */
@@ -532,11 +534,11 @@ public class MainActivity extends Activity {
     float zoom() { return new float[]{1f, 0.85f, 0.75f, 1.15f}[pref("zoom") % 4]; }
 
     private String[] homeLabels() {
-        return new String[]{"📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
+        return new String[]{"🌐 الإنترنت\nحالة الاتصال", "🚀 السرعة الآن\nعلى منفذ المزود", "👥 المتصلون\nعدد الأجهزة", "🌡 الحرارة\nحرارة الراوتر", "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
     }
 
     private Runnable[] homeTargets() {
-        return new Runnable[]{extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons};
+        return new Runnable[]{assistant::diagnose, extras::traffic, extras::devices, () -> explorer.menu("system/health"), extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons};
     }
 
     private void choose(String title, String key, String... names) {
