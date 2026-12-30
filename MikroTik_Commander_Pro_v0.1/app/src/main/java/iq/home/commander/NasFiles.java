@@ -72,8 +72,8 @@ final class NasFiles {
     }
 
     private void go(String to) {
-        path = to;
-        a.refresh();
+        String from = path;
+        a.dive(() -> path = from, () -> { path = to; screen(); });
     }
 
     void screen() {
