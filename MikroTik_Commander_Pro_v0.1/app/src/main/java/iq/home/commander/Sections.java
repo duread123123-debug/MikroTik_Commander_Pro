@@ -26,17 +26,10 @@ final class Sections {
     static String guide(String path) {
         String last = path.substring(path.lastIndexOf('/') + 1), what = name(last);
         if (what.isEmpty()) what = "قسم فرعي من /" + path.split("/")[0] + "، ما عندي شرح خاص له. اضغط «❓ اشرحلي» أو اسأل الذكاء قبل أي تغيير";
-        String on = "افتح «عرض وتعديل الإعدادات»، اضغط «➕» للإضافة أو اضغط على عنصر وفعّله (enable).";
-        String off = "اضغط على العنصر واختر تعطيل (disable). الحذف ما يرجع بسهولة.";
-        String note = "";
-        if (path.startsWith("container")) {
-            note = "الحاويات برامج تشتغل داخل الراوتر. تحتاج حزمة container وتفعيل device-mode وذاكرة خارجية. لا تشغل صورة ما تعرف مصدرها.";
-            on = "تأكد من المتطلبات، أضف الحاوية، وبعد ما يكتمل تنزيلها شغلها بأمر start.";
-            off = "استعمل أمر stop على الحاوية، وبعدها تگدر تحذفها.";
-        } else if (path.startsWith("certificate")) {
-            note = "الشهادات للمتقدمين. إذا ما تسوي VPN أو HTTPS بشهادتك، ما تحتاج تلمسها.";
-            off = "لا تحذف شهادة مستعملة بخدمة. عطل الخدمة أو غير شهادتها أولاً.";
-        }
-        return "💡 شنو هذا: " + what + (note.isEmpty() ? "" : "\n⚠️ " + note) + "\n\n▶️ التشغيل: " + on + "\n\n⏹ الإيقاف: " + off;
+        String own = Forms.guide(path);
+        if (!own.isEmpty()) return own;
+        String note = path.startsWith("container") ? "\n⚠️ تحتاج حزمة container وتفعيل device-mode. لا تشغل صورة ما تعرف مصدرها."
+            : path.startsWith("certificate") ? "\n⚠️ للمتقدمين. لا تحذف شهادة مستعملة بخدمة." : "";
+        return "💡 شنو هذا: " + what + note + "\n\nما كتبت خطوات خاصة لهذا القسم بعد.";
     }
 }

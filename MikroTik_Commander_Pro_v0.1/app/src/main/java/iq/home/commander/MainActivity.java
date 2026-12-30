@@ -959,7 +959,7 @@ public class MainActivity extends Activity {
         }
         if (t.path.isEmpty()) return;
         button("🔄 تحديث", color(2), this::refresh);
-        button("➕ إضافة عنصر", color(4), () -> editor(t, null, false));
+        if (!Forms.readOnly(t.path)) button("➕ إضافة عنصر", color(4), () -> editor(t, null, false));
         text("الإعدادات الحالية", 18, color(3));
         EditText filter = field("تصفية النتائج...", "");
         LinearLayout root = body, list = new LinearLayout(this);
@@ -1098,7 +1098,7 @@ public class MainActivity extends Activity {
             fields.add(e);
         }
         TextView help = new TextView(this);
-        help.setText(o == null ? "اكتب كل خاصية بسطر:\nname=test\ncomment=مثال" : "خصائص إضافية (سطر لكل key=value):");
+        help.setText(o == null ? Forms.example(t.path) : "خصائص إضافية (سطر لكل key=value):");
         form.addView(help);
         free.setMinLines(o == null ? 5 : 2);
         free.setTextDirection(View.TEXT_DIRECTION_LTR);
