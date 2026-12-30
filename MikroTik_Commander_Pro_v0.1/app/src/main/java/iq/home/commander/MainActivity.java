@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
     final Widgets widgets = new Widgets(this);
     final Winbox winbox = new Winbox(this);
     final Style look = new Style(this);
+    final Plus plus = new Plus(this);
     private ScrollView scroller;
     private int tab;
     private String lastTitle = "";
@@ -107,11 +108,15 @@ public class MainActivity extends Activity {
         body.addView(logo, p);
         text("MikroTik Commander Pro", 24, color(2)).setGravity(android.view.Gravity.CENTER);
         text("إدارة الراوتر بالعربي", 15, color(4)).setGravity(android.view.Gravity.CENTER);
-        body.postDelayed(() -> { if (!isFinishing() && !isDestroyed() && stack.isEmpty()) open(this::login); }, 1300);
+        body.postDelayed(() -> { if (isFinishing() || isDestroyed() || !stack.isEmpty()) return; if (plus.enabled()) plus.lock(); else open(this::login); }, 1300);
     }
+
+    @Override protected void onStop() { super.onStop(); plus.stopped(); }
+    @Override protected void onStart() { super.onStart(); plus.started(); }
 
     @Override
     public void onBackPressed() {
+        if (plus.locked) { moveTaskToBack(true); return; }
         if (stack.size() > 1) {
             stack.remove(stack.size() - 1);
             stack.get(stack.size() - 1).run();
@@ -252,6 +257,7 @@ public class MainActivity extends Activity {
         card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
         card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
         card("⚙️ بيانات التطبيق\nمسح السجل والمفاتيح", color(3), () -> open(assistant::settings));
+        plus.lockCard();
         button("خروج", DANGER, () -> { api.pass = ""; logged = false; stack.clear(); open(this::login); });
     }
 
@@ -618,11 +624,11 @@ public class MainActivity extends Activity {
     float zoom() { return look.fontPercent() / 100f; }
 
     String[] homeLabels() {
-        return new String[]{"🌐 الإنترنت\nحالة الاتصال", "🚀 السرعة الآن\nعلى منفذ المزود", "👥 المتصلون\nعدد الأجهزة", "🌡 الحرارة\nحرارة الراوتر", "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم"};
+        return new String[]{"🌐 الإنترنت\nحالة الاتصال", "🚀 السرعة الآن\nعلى منفذ المزود", "👥 المتصلون\nعدد الأجهزة", "🌡 الحرارة\nحرارة الراوتر", "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم", "🧰 أدوات إضافية\nجدولة واستهلاك واسترجاع"};
     }
 
     private Runnable[] homeTargets() {
-        return new Runnable[]{assistant::diagnose, extras::traffic, extras::devices, () -> explorer.menu("system/health"), extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons};
+        return new Runnable[]{assistant::diagnose, extras::traffic, extras::devices, () -> explorer.menu("system/health"), extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons, plus::screen};
     }
 
     private void choose(String title, String key, String... names) {

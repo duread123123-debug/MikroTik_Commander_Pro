@@ -50,7 +50,7 @@ final class Extras {
 
     private void device(String id, String name, String ip, String mac) {
         if (!mac.matches("[0-9A-Fa-f:]{17}") || !ip.matches("[0-9.]+")) return;
-        String[] options = {"✏️ تسمية الجهاز", "⛔ حجب الإنترنت", "🔓 رفع الحجب", "🐢 تحديد السرعة", "🚀 إلغاء تحديد السرعة", "📌 تثبيت العنوان", "⚡ إيقاظ (WOL)"};
+        String[] options = {"✏️ تسمية الجهاز", "⛔ حجب الإنترنت", "🔓 رفع الحجب", "🐢 تحديد السرعة", "🚀 إلغاء تحديد السرعة", "📌 تثبيت العنوان", "⚡ إيقاظ (WOL)", "⏰ جدولة الإنترنت"};
         new AlertDialog.Builder(a).setTitle(name).setItems(options, (d, w) -> {
             String unlimit = "/queue simple remove [find where name=\"app-limit-" + ip + "\"]";
             if (w == 0) ask("اسم الجهاز", new String[]{"الاسم"}, v -> a.change("تسمية الجهاز: " + v[0], "PATCH", "ip/dhcp-server/lease/" + id,
@@ -64,6 +64,7 @@ final class Extras {
             });
             else if (w == 4) a.execute(unlimit + "; :if ([:len [/queue simple find where name~\"^app-limit-\"]] = 0) do={/ip firewall filter enable [find where action=fasttrack-connection]}", false);
             else if (w == 5) a.change("تثبيت العنوان " + ip, "POST", "ip/dhcp-server/lease/make-static", "{\".id\":\"" + id + "\"}", x -> a.refresh());
+            else if (w == 7) a.plus.schedule(mac, name);
             else a.execute("/tool wol mac=" + mac + " interface=bridge", false);
         }).show();
     }
