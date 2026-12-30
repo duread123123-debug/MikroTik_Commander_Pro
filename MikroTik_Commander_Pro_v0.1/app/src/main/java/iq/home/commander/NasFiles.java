@@ -27,6 +27,8 @@ final class NasFiles {
     private static final String[] SORTS = {"الاسم", "الأحدث", "الأكبر"};
     private final MainActivity a;
     private String path = "/volume1", file = "";
+    /** مجلدات التخزين الموجودة على الجهاز، تُقرأ منه عند فتح الملفات. */
+    private List<String> volumes = new ArrayList<>(java.util.Arrays.asList("volume1"));
     private int sort;
     private TextView status;
     NasFiles(MainActivity a) { this.a = a; }
@@ -76,7 +78,13 @@ final class NasFiles {
 
     void screen() {
         a.screen("📁 ملفات NAS", path);
-        a.tiles("💽 volume1", () -> go("/volume1"), "💽 volume2", () -> go("/volume2"));
+        for (int i = 0; i < volumes.size(); i += 2) {
+            String x = volumes.get(i);
+            if (i + 1 < volumes.size()) {
+                String y = volumes.get(i + 1);
+                a.tiles("💽 " + x, () -> go("/" + x), "💽 " + y, () -> go("/" + y));
+            } else a.button("💽 " + x, a.color(4), () -> go("/" + x));
+        }
         a.tiles("⬆ للأعلى", () -> go(path.substring(0, Math.max(1, path.lastIndexOf('/')))), "🔄 تحديث", a::refresh);
         a.tiles("📤 رفع ملفات", this::pick, "📁 مجلد جديد", this::newFolder);
         a.button("↕ الترتيب: " + SORTS[sort], a.color(4), () -> { sort = (sort + 1) % SORTS.length; a.refresh(); });
@@ -84,7 +92,13 @@ final class NasFiles {
         status = a.text("جارٍ التحميل...", 14, a.color(4));
         TextView note = status;
         String dir = path;
+        List<String> found = new ArrayList<>();
         sftp(s -> {
+            for (Object x : s.ls("/")) {
+                String n = ((ChannelSftp.LsEntry) x).getFilename();
+                if (n.matches("volume[0-9]+")) found.add(n);
+            }
+            Collections.sort(found);
             List<Item> list = new ArrayList<>();
             for (Object x : s.ls(q(dir))) {
                 ChannelSftp.LsEntry e = (ChannelSftp.LsEntry) x;
@@ -98,6 +112,11 @@ final class NasFiles {
             }
             return list;
         }, list -> {
+            if (!found.isEmpty() && !found.equals(volumes)) {
+                volumes = found;
+                a.refresh();
+                return;
+            }
             // المجلدات أولاً ثم حسب الترتيب المختار
             Collections.sort(list, (x, y) -> {
                 if (x.folder != y.folder) return x.folder ? -1 : 1;
