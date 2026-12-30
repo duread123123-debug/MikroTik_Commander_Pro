@@ -68,6 +68,7 @@ public class MainActivity extends Activity {
     final Style look = new Style(this);
     final Plus plus = new Plus(this);
     final SmartSearch smart = new SmartSearch(this);
+    final Guide guide = new Guide(this);
     final Nav nav = new Nav(this);
     final Backup backup = new Backup(this);
     final Problems problems = new Problems(this);
@@ -747,6 +748,7 @@ public class MainActivity extends Activity {
         screen("شبكتي", "");
         arrange.reset();
         card("🔎 ابحث عن أي أداة أو أمر\nمثلاً: تنبيه، حجب، بطء", color(3), () -> open(this::search));
+        card("🤖 المساعد الذكي\nاسأله: شلون أسوي...؟ وينطيك الخطوات", color(2), () -> open(guide::screen));
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
         TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);

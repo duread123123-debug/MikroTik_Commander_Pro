@@ -10,7 +10,7 @@ final class SmartSearch {
     private static final String[] QUICK = {"تنبيه", "واي فاي", "حماية", "حجب", "سرعة", "نسخة احتياطية", "VPN", "مراقبة"};
 
     private static final class Item {
-        final int kind; final String title, desc, t, b; final Runnable open; int score; boolean dialog;
+        final int kind; final String title, desc, t, b; final Runnable open; int score; boolean dialog; Found found;
         Item(int kind, String title, String desc, String extra, Runnable open) {
             this.kind = kind; this.title = title; this.desc = desc; this.open = open;
             t = " " + SmartMatch.norm(title) + " ";
@@ -104,14 +104,38 @@ final class SmartSearch {
 
     private void command(List<Item> l, String title, String why, String script, boolean read, String extra) {
         String s = script.replace('\'', '"');
-        l.add(new Item(3, (read ? "🔍 " : "⚡ ") + title, why + "\n" + s, extra,
-            () -> a.command(new ToolsHelper.Cmd(title, s, read))));
+        Found found = new Found(new ToolsHelper.Cmd(title, s, read), why);
+        Item item = new Item(3, (read ? "🔍 " : "⚡ ") + title, why + "\n" + s, extra, () -> a.command(found.cmd));
+        item.found = found;
+        l.add(item);
+    }
+
+    static final class Found {
+        final ToolsHelper.Cmd cmd; final String why;
+        Found(ToolsHelper.Cmd cmd, String why) { this.cmd = cmd; this.why = why; }
+    }
+
+    /** أقرب أوامر المكتبة لكلمات السؤال، للمساعد الذكي. */
+    List<Found> commands(List<List<String>> words, int max) {
+        List<Item> hits = new ArrayList<>();
+        for (Item i : build()) {
+            if (i.found == null) continue;
+            i.score = 0;
+            for (List<String> w : words) i.score += SmartMatch.score(Collections.singletonList(w), i.t, i.b);
+            if (i.score >= 60) hits.add(i);
+        }
+        hits.sort((x, y) -> y.score - x.score);
+        List<Found> out = new ArrayList<>();
+        Set<String> titles = new HashSet<>();
+        for (Item i : hits) if (out.size() < max && titles.add(i.found.cmd.title)) out.add(i.found);
+        return out;
     }
 
     private List<Item> build() {
         List<Item> l = new ArrayList<>();
         tool(l, "🔔 تنبيهات الراوتر والويدجت", "جهاز جديد، انقطاع، حرارة، تحديث", "اشعارات", () -> RouterWatch.setup(a));
         l.get(0).dialog = true;
+        tool(l, "🤖 المساعد الذكي", "خطوات بالترتيب لكل شي تريد تسويه", "شلون شرح", a.guide::screen);
         tool(l, "🔔 تنبيه توقف NAS", "إشعار عند توقف جهاز التخزين", "تنبيهات", a.nas::screen);
         tool(l, "👀 المتصلون بالـ NAS", "تنبيه عند دخول جديد", "", a.plus::nasWatch);
         tool(l, "📱 الأجهزة", "كل المتصلين بالشبكة، وحجبهم وجدولتهم", "حظر", a.extras::devices);
