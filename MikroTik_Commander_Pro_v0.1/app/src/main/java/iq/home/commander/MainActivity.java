@@ -16,9 +16,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -74,7 +72,21 @@ public class MainActivity extends Activity {
         api.user = prefs.getString("u", "");
         api.https = prefs.getString("s", "1").equals("1");
         api.pin = prefs.getString("pin:" + api.host, "");
-        open(this::login);
+        splash();
+    }
+
+    private void splash() {
+        screen("", "");
+        body.removeAllViews();
+        body.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.app_icon);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(150), dp(150));
+        p.topMargin = dp(160);
+        body.addView(logo, p);
+        text("MikroTik Commander Pro", 24, color(2)).setGravity(android.view.Gravity.CENTER);
+        text("إدارة الراوتر بالعربي", 15, color(4)).setGravity(android.view.Gravity.CENTER);
+        body.postDelayed(() -> { if (!isFinishing() && !isDestroyed() && stack.isEmpty()) open(this::login); }, 1300);
     }
 
     @Override
@@ -383,9 +395,12 @@ public class MainActivity extends Activity {
 
     private void backedRequest(String method, String path, String json, Done done) {
         if (backedUp) { request(method, path, json, done); return; }
-        String name = "app-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+        String key = "slot:" + api.host;
+        int slot = pref(key) % 3 + 1;
+        String name = "app-backup-" + slot;
         request("POST", "system/backup/save", "{\"name\":\"" + name + "\"}", x -> {
             backedUp = true;
+            prefs.edit().putString(key, String.valueOf(slot)).apply();
             request(method, path, json, done);
         });
     }
@@ -532,24 +547,57 @@ public class MainActivity extends Activity {
         }).show();
     }
 
-    /** الراوترات التي دخلتها سابقاً، بدون كلمات المرور. */
+    /** الراوترات المحفوظة (بدون كلمات المرور): ضغطة تملأ الحقول، وضغطة طويلة للتسمية أو الحذف. */
     private void savedRouters(EditText h, EditText u) {
         String all = prefs.getString("routers", "");
         if (all.isEmpty()) return;
-        text("أجهزة محفوظة", 17, color(3));
+        text("الراوترات المحفوظة (اضغط مطولاً للتسمية أو الحذف)", 15, color(3));
         for (String line : all.split("\n")) {
             String[] r = line.split("\t");
             if (r.length < 2) continue;
-            card("🛜 " + r[0] + "\n" + r[1] + " — اضغط لملء الحقول", color(3), () -> { h.setText(r[0]); u.setText(r[1]); });
+            String title = r.length > 2 ? r[2] : r[0];
+            card("🛜 " + title + "\n" + r[0] + " — " + r[1], color(3), () -> { h.setText(r[0]); u.setText(r[1]); })
+                .setOnLongClickListener(v -> { editRouter(line); return true; });
         }
     }
 
-    private void keepRouter(String host, String user) {
-        StringBuilder s = new StringBuilder(host + "\t" + user);
-        int n = 1;
-        for (String line : prefs.getString("routers", "").split("\n"))
-            if (!line.isEmpty() && !line.startsWith(host + "\t") && n++ < 4) s.append('\n').append(line);
+    private void editRouter(String line) {
+        String[] r = line.split("\t");
+        EditText name = new EditText(this);
+        name.setHint("اسم الراوتر، مثل البيت");
+        if (r.length > 2) name.setText(r[2]);
+        new AlertDialog.Builder(this).setTitle(r[0]).setView(name)
+            .setPositiveButton("حفظ الاسم", (d, w) -> {
+                String n = name.getText().toString().replaceAll("[\t\n]", " ").trim();
+                replaceRouter(line, r[0] + "\t" + r[1] + (n.isEmpty() ? "" : "\t" + n));
+            })
+            .setNeutralButton("حذف", (d, w) -> {
+                prefs.edit().remove("v:router:" + r[1] + "@" + r[0]).apply();
+                replaceRouter(line, "");
+            })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void replaceRouter(String old, String now) {
+        StringBuilder s = new StringBuilder();
+        for (String line : prefs.getString("routers", "").split("\n")) {
+            String x = line.equals(old) ? now : line;
+            if (!x.isEmpty()) s.append(s.length() == 0 ? "" : "\n").append(x);
+        }
         prefs.edit().putString("routers", s.toString()).apply();
+        refresh();
+    }
+
+    private void keepRouter(String host, String user) {
+        String first = host + "\t" + user;
+        StringBuilder rest = new StringBuilder();
+        int n = 1;
+        for (String line : prefs.getString("routers", "").split("\n")) {
+            String[] r = line.split("\t");
+            if (r.length > 2 && r[0].equals(host)) first += "\t" + r[2];
+            if (!line.isEmpty() && !r[0].equals(host) && n++ < 8) rest.append('\n').append(line);
+        }
+        prefs.edit().putString("routers", first + rest).apply();
     }
 
     String bar(int percent) {
