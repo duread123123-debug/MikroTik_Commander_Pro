@@ -140,11 +140,8 @@ public class MainActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (plus.locked) { moveTaskToBack(true); return; }
-        if (stack.size() > 1) {
-            stack.remove(stack.size() - 1);
-            if (stack.size() == 1) tab = 0;
-            stack.get(stack.size() - 1).run();
-        } else super.onBackPressed();
+        if (stack.size() > 1) back();
+        else super.onBackPressed();
     }
 
     @Override
@@ -184,8 +181,68 @@ public class MainActivity extends Activity {
     }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
-    void open(Runnable screen) { stack.add(screen); screen.run(); }
-    void refresh() { if (!stack.isEmpty()) stack.get(stack.size() - 1).run(); }
+    // مكان التمرير وآخر عنصر دخلت عليه لكل شاشة، حتى يرجعك الرجوع لنفس المكان
+    private final java.util.Map<Runnable, Integer> places = new java.util.HashMap<>();
+    private final java.util.Map<Runnable, String> marks = new java.util.HashMap<>();
+    private Runnable shown;
+    private String lit;
+    String picked;
+
+    void open(Runnable screen) {
+        if (!stack.isEmpty() && shown == stack.get(stack.size() - 1) && scroller != null) {
+            places.put(shown, scroller.getScrollY());
+            marks.put(shown, picked);
+        }
+        picked = null;
+        lastTitle = null;
+        stack.add(screen);
+        shown = screen;
+        screen.run();
+    }
+
+    void refresh() {
+        if (stack.isEmpty()) return;
+        shown = stack.get(stack.size() - 1);
+        shown.run();
+    }
+
+    /** دخول مجلد: الشاشة الحالية تتذكر مجلدها حتى يرجعك السهم إله. */
+    void dive(Runnable restore, Runnable next) {
+        Runnable old = stack.get(stack.size() - 1);
+        Runnable wrapped = () -> { restore.run(); old.run(); };
+        stack.set(stack.size() - 1, wrapped);
+        if (shown == old) shown = wrapped;
+        open(next);
+    }
+
+    private void back() {
+        places.remove(shown);
+        marks.remove(shown);
+        stack.remove(stack.size() - 1);
+        if (stack.size() == 1) tab = 0;
+        lastTitle = null;
+        refresh();
+        Integer y = places.get(shown);
+        if (y != null && y > 0) restore(scroller, y, 80);
+    }
+
+    /** القوائم تتحمل من الراوتر بالتدريج، فنحاول لحد ما يصير المكان متوفر. */
+    private void restore(ScrollView s, int y, int tries) {
+        s.postDelayed(() -> {
+            if (s != scroller) return;
+            s.scrollTo(0, y);
+            if (s.getScrollY() < y && tries > 0) restore(s, y, tries - 1);
+        }, 100);
+    }
+
+    /** إطار برتقالي على آخر شي دخلت عليه. */
+    void highlight(View v, String key) {
+        if (key == null || !key.equals(lit)) return;
+        GradientDrawable d = new GradientDrawable();
+        d.setStroke(dp(3), 0xffff9f1a);
+        d.setCornerRadius(dp(22));
+        v.setForeground(d);
+    }
 
     void screen(String title, String subtitle) {
         gen++;
@@ -207,6 +264,17 @@ public class MainActivity extends Activity {
         body.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         body.setPadding(dp(16), dp(14), dp(16), dp(24));
         s.addView(body);
+        lit = marks.get(shown);
+        if (stack.size() > 1) {
+            TextView arrow = new TextView(this);
+            arrow.setText("➜  رجوع");
+            arrow.setTextSize(17 * zoom());
+            arrow.setTextColor(color(2));
+            arrow.setGravity(android.view.Gravity.RIGHT);
+            arrow.setPadding(dp(18), dp(10), dp(18), dp(10));
+            arrow.setOnClickListener(v -> onBackPressed());
+            page.addView(arrow, new LinearLayout.LayoutParams(-1, -2));
+        }
         if (logged) nav.attach(page, s);
         else page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(page);
@@ -243,18 +311,23 @@ public class MainActivity extends Activity {
 
     void settingsPage() {
         screen("الإعدادات", "ضبط التطبيق والراوتر");
+        text("المظهر", 17, color(2));
         card((DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن") + "\nتبديل مظهر التطبيق", color(3), () -> arrange.confirm("يتبدل مظهر التطبيق كله بين الداكن والفاتح.", this::toggleTheme));
-        card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> { arrange.editor(homeLabels(), homeTargets()); widgets.start(); }));
-        card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
-        card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "مربعات", "قائمة"));
         card("🎨 المظهر\nالثيمات والخط والإطار والتمييز", color(3), () -> open(look::screen));
+        card("🧭 القائمة السفلية\nالإطار والألوان والمكان والترتيب", color(3), () -> open(nav::screen));
+        text("الرئيسية والمؤشرات", 17, color(2));
+        card("🧲 تخصيص الرئيسية\nانقل الأزرار وكبّرها وصغّرها وأخفها", color(3), () -> open(() -> { arrange.editor(homeLabels(), homeTargets()); widgets.start(); }));
+        card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "مربعات", "قائمة"));
+        card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
+        card("📏 حجم المؤشرات\nكبير أو وسط أو صغير", color(3), () -> choose("حجم المؤشرات", "gsize", "كبير", "وسط", "صغير"));
+        text("الراوتر", 17, color(2));
+        card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
+        card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
         card("🔄 تحديث النظام\nفحص إصدار RouterOS", color(3), () -> open(() -> explorer.menu("system/package")));
         card("⛔ إعادة التشغيل\nتشغيل الراوتر من جديد", DANGER, () -> execute("/system reboot", false));
-        card("💾 حفظ الإعدادات\nنسخة احتياطية من الراوتر", color(3), insights::backup);
-        card("🧰 إعدادات سريعة\nأهم إعدادات الراوتر", color(3), () -> open(assistant::quick));
-        card("⚙️ بيانات التطبيق\nمسح السجل والمفاتيح", color(3), () -> open(assistant::settings));
+        text("التطبيق والأمان", 17, color(2));
         plus.lockCard();
-        card("🧭 القائمة السفلية\nالإطار والألوان والمكان والترتيب", color(3), () -> open(nav::screen));
+        card("⚙️ بيانات التطبيق\nمسح السجل والمفاتيح", color(3), () -> open(assistant::settings));
         backup.card();
         button("خروج", DANGER, () -> { api.pass = ""; logged = false; stack.clear(); open(this::login); });
     }
@@ -295,7 +368,8 @@ public class MainActivity extends Activity {
         p.setMargins(side, gap, side, gap);
         t.setLayoutParams(p);
         if (click != null) {
-            t.setOnClickListener(v -> click.run());
+            t.setOnClickListener(v -> { picked = Style.key(s); click.run(); });
+            highlight(t, Style.key(s));
             t.setOnLongClickListener(v -> { look.mark(Style.key(s)); return true; });
         }
         return t;
@@ -325,7 +399,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(5), 0, dp(5));
         b.setLayoutParams(p);
-        b.setOnClickListener(v -> r.run());
+        b.setOnClickListener(v -> { picked = Style.key(s); r.run(); });
+        highlight(b, Style.key(s));
         body.addView(b);
         return b;
     }
@@ -571,7 +646,12 @@ public class MainActivity extends Activity {
         cpuGauge.valueColor = memGauge.valueColor = look.percentColor(color(3));
         for (Gauge g : new Gauge[]{cpuGauge, memGauge})
             gauges.addView(g, style == 1 ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(0, -2, 1));
-        body.addView(gauges, new LinearLayout.LayoutParams(-1, -2));
+        int[] sizes = {100, 75, 55};
+        int size = Math.max(0, Math.min(2, pref("gsize")));
+        LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(
+            size == 0 ? -1 : (getResources().getDisplayMetrics().widthPixels - dp(32)) * sizes[size] / 100, -2);
+        gp.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        body.addView(gauges, gp);
         TextView uptime = card("🕒 مدة التشغيل: …", color(3), null);
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
         button(DARK[theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", color(4), this::toggleTheme);
@@ -631,7 +711,8 @@ public class MainActivity extends Activity {
             btn.setMinHeight(dp(76));
             p.setMargins(dp(4), dp(4), dp(4), dp(4));
             btn.setLayoutParams(p);
-            btn.setOnClickListener(v -> run.run());
+            btn.setOnClickListener(v -> { picked = key; run.run(); });
+            highlight(btn, key);
             row.addView(btn);
         }
     }
