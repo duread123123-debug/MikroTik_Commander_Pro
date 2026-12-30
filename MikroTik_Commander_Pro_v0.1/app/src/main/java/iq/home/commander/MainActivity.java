@@ -448,7 +448,18 @@ public class MainActivity extends Activity {
     void home() {
         screen("◈ لوحة التحكم", api.host);
         TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);
-        android.widget.ProgressBar cpuBar = meter(), memBar = meter();
+        // اتجاه اليمين لليسار: المعالج يمين والذاكرة يسار
+        LinearLayout gauges = new LinearLayout(this);
+        gauges.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        gauges.setBackground(Ui.box(color(1), color(2) & 0x33ffffff, dp(18)));
+        gauges.setPadding(dp(8), dp(8), dp(8), dp(4));
+        int accent = DARK[theme] ? 0xff29c5ff : color(2);
+        Gauge cpuGauge = new Gauge(this, "المعالج", "CPU", accent, color(3), color(4));
+        Gauge memGauge = new Gauge(this, "الذاكرة", "RAM", accent, color(3), color(4));
+        gauges.addView(cpuGauge, new LinearLayout.LayoutParams(0, -2, 1));
+        gauges.addView(memGauge, new LinearLayout.LayoutParams(0, -2, 1));
+        body.addView(gauges, new LinearLayout.LayoutParams(-1, -2));
+        TextView uptime = card("🕒 مدة التشغيل: …", color(3), null);
         button(SafeMode.active() ? "🛟 الوضع الآمن مفعل — اضغط للحفظ أو التراجع" : "🛟 الوضع الآمن", SafeMode.active() ? OK : color(2), () -> open(safe::screen));
         TextView fresh = card("", WARN, null);
         fresh.setVisibility(View.GONE);
@@ -458,9 +469,10 @@ public class MainActivity extends Activity {
             long total = o.optLong("total-memory"), free = o.optLong("free-memory");
             int cpu = o.optInt("cpu-load"), mem = total > 0 ? (int) (100 * (total - free) / total) : 0;
             Ui.decorate(status, "🟢 " + o.optString("board-name") + " • RouterOS " + o.optString("version")
-                + "\nالمعالج " + cpu + "%   •   الذاكرة " + mem + "%\nمدة التشغيل: " + o.optString("uptime") + "   •   متصل " + api.host, color(3), color(4), dp(46), false);
-            cpuBar.setProgress(cpu);
-            memBar.setProgress(mem);
+                + "\nمتصل " + api.host, color(3), color(4), dp(46), false);
+            cpuGauge.set(cpu);
+            memGauge.set(mem);
+            Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(46), false);
         });
         card("📱 الأجهزة\nكل المتصلين بالشبكة", color(3), () -> open(extras::devices));
         card("📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", color(3), () -> open(extras::traffic));
@@ -499,14 +511,6 @@ public class MainActivity extends Activity {
             btn.setOnClickListener(v -> run.run());
             row.addView(btn);
         }
-    }
-
-    private android.widget.ProgressBar meter() {
-        android.widget.ProgressBar p = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        p.setMax(100);
-        p.setProgressTintList(android.content.res.ColorStateList.valueOf(color(2)));
-        body.addView(p, new LinearLayout.LayoutParams(-1, dp(12)));
-        return p;
     }
 
     /** الراوترات التي دخلتها سابقاً، بدون كلمات المرور. */
