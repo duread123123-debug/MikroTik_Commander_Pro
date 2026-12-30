@@ -43,6 +43,7 @@ final class Style {
         int c = a.pref("bc");
         return c != 0 ? c : MainActivity.DARK[a.theme] ? a.color(2) : 0xff4db2ff;
     }
+    private int shadePercent(String k) { return a.prefs.contains(k) ? a.pref(k) : 50; }
     private int borderWidth() { int w = a.pref("bw"); return w > 0 ? w : 2; }
 
     /** المساحة التي يحتاجها التوهج حول البطاقة. */
@@ -146,6 +147,10 @@ final class Style {
         a.button(MainActivity.DARK[a.theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", a.color(2), a::toggleTheme);
         a.button("🎭 الثيم: " + MainActivity.THEME_NAMES[a.theme], a.color(4), a::themes);
 
+        a.text("تدرج الوضعين (أقل أغمق، أكثر أفتح)", 18, a.color(3));
+        slider("تدرج الوضع الفاتح", "%", 0, 100, shadePercent("sh0"), v -> put("sh0", v), null);
+        slider("تدرج الوضع الداكن", "%", 0, 100, shadePercent("sh1"), v -> put("sh1", v), null);
+
         a.text("الخط", 18, a.color(3));
         slider("حجم الخط", "%", 70, 150, fontPercent(), v -> put("fs", v),
             v -> sample.setTextSize(14 * v / 100f));
@@ -179,8 +184,8 @@ final class Style {
             for (String k : a.prefs.getAll().keySet()) if (k.startsWith("mk:")) e.remove(k);
             e.apply();
         }));
-        a.button("↺ إرجاع المظهر الأصلي", a.color(4), () -> a.arrange.confirm("يرجع حجم الخط ولونه والإطار للأصل. الثيم والتمييز يبقون.", () ->
-            a.prefs.edit().remove("fs").remove("zoom").remove("fc0").remove("fc1").remove("bm").remove("bc").remove("bw").apply()));
+        a.button("↺ إرجاع المظهر الأصلي", a.color(4), () -> a.arrange.confirm("يرجع حجم الخط ولونه والإطار وتدرج الوضعين للأصل. الثيم والتمييز يبقون.", () ->
+            a.prefs.edit().remove("fs").remove("zoom").remove("fc0").remove("fc1").remove("bm").remove("bc").remove("bw").remove("sh0").remove("sh1").apply()));
     }
 
     private void setMode(int m) {

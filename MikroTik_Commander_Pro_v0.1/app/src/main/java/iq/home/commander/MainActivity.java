@@ -131,7 +131,26 @@ public class MainActivity extends Activity {
             int c = pref(DARK[theme] ? "fc1" : "fc0");
             if (c != 0) return c;
         }
+        if (i <= 1 && prefs != null) return shade(COLORS[theme][i]);
         return COLORS[theme][i];
+    }
+
+    /** تدرج الخلفية والبطاقات: 50% هو الأصلي، أقل أغمق وأكثر أفتح. */
+    private int shade(int base) {
+        String key = DARK[theme] ? "sh1" : "sh0";
+        if (!prefs.contains(key)) return base;
+        int v = pref(key);
+        int end = v < 50 ? (DARK[theme] ? 0xff000000 : 0xffa9bfdc) : (DARK[theme] ? 0xff414a60 : 0xffffffff);
+        return mix(base, end, Math.abs(v - 50) / 50f);
+    }
+
+    static int mix(int from, int to, float t) {
+        int out = 0xff000000;
+        for (int bit = 0; bit <= 16; bit += 8) {
+            int x = (from >> bit) & 0xff, y = (to >> bit) & 0xff;
+            out |= Math.round(x + (y - x) * t) << bit;
+        }
+        return out;
     }
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
@@ -148,7 +167,7 @@ public class MainActivity extends Activity {
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         if (DARK[theme]) page.setBackgroundColor(color(0));
-        else page.setBackground(Ui.gradient(0xfffdfeff, color(0), 0));
+        else page.setBackground(Ui.gradient(mix(color(0), 0xffffffff, 0.85f), color(0), 0));
         Ui.solid = !DARK[theme];
         ScrollView s = new ScrollView(this);
         scroller = s;
