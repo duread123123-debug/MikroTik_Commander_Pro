@@ -50,7 +50,7 @@ final class Assistant {
     }
 
     void save(String n, String c) {
-        if (c.matches("(?is).*(password|passphrase|secret|key)=.*") || c.contains("{")) { a.message("تنبيه", "لا يحفظ أمر فيه خانات فارغة أو كلمة مرور"); return; }
+        if (c.matches("(?is).*(password|passphrase|secret|key)=.*") || c.matches("(?s).*\\{[\\u0600-\\u06FFA-Z][^{}]*\\}.*")) { a.message("تنبيه", "لا يحفظ أمر فيه خانات فارغة أو كلمة مرور"); return; }
         try {
             a.prefs.edit().putString("mine", saved().put(new JSONObject().put("n", n).put("c", c)).toString()).apply();
             a.message("أوامري", "تم الحفظ ✅");
