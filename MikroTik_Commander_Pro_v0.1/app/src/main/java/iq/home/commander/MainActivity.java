@@ -71,6 +71,7 @@ public class MainActivity extends Activity {
     final Guide guide = new Guide(this);
     final AiHelp ai = new AiHelp(this);
     final Coach coach = new Coach(this);
+    final Cards cards = new Cards(this);
     final Help help = new Help(this);
     final Nav nav = new Nav(this);
     final Backup backup = new Backup(this);
@@ -299,6 +300,9 @@ public class MainActivity extends Activity {
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
         if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
         LinearLayout here = body;
+        cards.screen = title;
+        button("📐 ترتيب وحجم البطاقات", color(4), () -> cards.menu(here));
+        if (title.contains("شبكتي")) button("📐 ↺ إرجاع كل البطاقات لمكانها", color(4), cards::resetAll);
         if (title.contains("شبكتي")) button("⭐ أوامر سهلة بشرحها", color(2), () -> open(() -> Easy.show(this)));
         String about = Screens.guide(title);
         if (!about.isEmpty() && !title.startsWith("❓") && !title.startsWith("📘") && !title.startsWith("💡") && !title.startsWith("/")) card(about, color(3), null);
@@ -467,6 +471,7 @@ public class MainActivity extends Activity {
         TextView t = text(s, 15, col);
         boolean themed = col == color(2) || col == color(3) || col == color(4);
         Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(40), click != null);
+        if (click != null) t.post(() -> cards.apply(t));
         t.setTextSize(14 * zoom());
         t.setElevation(0);
         // في الفاتح: بطاقات التنبيه بخلفية هادئة ولون أغمق حتى تنقرأ
@@ -665,7 +670,7 @@ public class MainActivity extends Activity {
             String json = new JSONObject().put("script", script).put("as-string", "true").toString();
             Done show = r -> {
                 String out = r.startsWith("{") ? new JSONObject(r).optString("ret") : r;
-                message("النتيجة", out.trim().isEmpty() ? "تم ✅" : Easy.read(out));
+                message("النتيجة", Results.explain(out));
             };
             if (readOnly) request("POST", "execute", json, show);
             else backedRequest(why(script), "POST", "execute", json, show);

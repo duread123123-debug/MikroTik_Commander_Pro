@@ -187,6 +187,10 @@ final class Style {
             a.prefs.contains("rc") ? a.pref("rc") : 0xff3b82f6, c -> { put("rc", c); a.refresh(); }));
         a.button("👁 معاينة الإطار", a.color(2), () -> a.message("النتيجة", "هيج يصير شكل مربع النتيجة."));
 
+        a.text("البطاقات", 18, a.color(3));
+        slider("طول كل البطاقات", "%", 60, 250, a.prefs.getInt("cl:hall", 100), v -> a.prefs.edit().putInt("cl:hall", v).apply(), null);
+        a.button("↺ إرجاع كل البطاقات لمكانها وحجمها", a.color(4), a.cards::resetAll);
+
         a.text("المؤشرات", 18, a.color(3));
         slider("سمك كل المؤشرات والرسوم", "%", 40, 250, a.pref("gw") <= 0 ? 100 : a.pref("gw"), v -> put("gw", v), null);
 

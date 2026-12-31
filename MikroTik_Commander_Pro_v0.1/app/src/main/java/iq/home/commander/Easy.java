@@ -74,7 +74,16 @@ final class Easy {
         "محاولات دخول فاشلة|من السجل|تكشف التخمين|/log print where message~\"login failure\"|r|فارغ يعني ما أكو.",
         "الأجهزة المجاورة|أجهزة تعلن عن نفسها|تعرف الموصول|/ip neighbor print|r|كل سطر جهاز.",
         "الوقت والتاريخ|يعرض ساعة الراوتر|المجدول يعتمد عليها|/system clock print|r|إذا غلط اضغط «وقت العراق».",
-        "تغيير اسم الراوتر|يبدل الاسم الظاهر|تميزه|/system identity set name={الاسم الجديد}|w|للتراجع: اكتب الاسم القديم."};
+        "تغيير اسم الراوتر|يبدل الاسم الظاهر|تميزه|/system identity set name={الاسم الجديد}|w|للتراجع: اكتب الاسم القديم.",
+        "#🧪 فحوصات إضافية",
+        "فحص DNS بالتفصيل|يترجم google.com من الراوتر|تتأكد DNS شغال|:put [:resolve google.com]|r|إذا طلع عنوان IP فهو شغال.",
+        "فحص كيبل ether2|يفحص أسلاك الكيبل|تكشف كيبل مقطوع|/interface ethernet cable-test ether2 once|r|link-ok سليم.",
+        "الأجهزة على كل منفذ|يربط الجهاز بالمنفذ|تعرف منو على أي كيبل|/interface bridge host print|r|ابحث عن MAC وشوف ON-INTERFACE.",
+        "ذاكرة DNS|المواقع المترجمة مؤخراً|تشوف النشاط|/ip dns cache print count-only|r|رقم العناوين المحفوظة.",
+        "حزم النظام|المكونات المثبتة|تعرف الموجود|/system package print|r|X يعني معطلة.",
+        "إصدار الإقلاع|برنامج إقلاع اللوحة|تعرف إذا يحتاج ترقية|/system routerboard print|r|قارن current-firmware و upgrade-firmware.",
+        "حسابات التنبيه Netwatch|الأجهزة المراقبة|تعرف منو طافي|/tool netwatch print|r|up شغال، down طافي.",
+        "الاسم الثابت من برّه|يعرض DDNS|تحتاجه للدخول من برّه|/ip cloud print|r|dns-name هو اسمك."};
 
     static void show(MainActivity a) {
         a.screen("⭐ أوامر سهلة", "اختر القسم أو دور");
