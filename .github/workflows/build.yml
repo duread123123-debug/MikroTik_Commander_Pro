@@ -13,7 +13,7 @@ jobs:
       - name: Unpack sources
         run: |
           rm -rf MikroTik_Commander_Pro_v0.1
-          unzip -q Commander-2.21.0.zip -x '.github/*'
+          unzip -q Commander-2.22.0.zip -x '.github/*'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
