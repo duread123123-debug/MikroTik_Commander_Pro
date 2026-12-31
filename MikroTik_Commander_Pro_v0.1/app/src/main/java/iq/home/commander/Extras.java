@@ -17,41 +17,84 @@ final class Extras {
     // ───── الأجهزة ─────
     void devices() {
         a.screen("📱 الأجهزة", "إدارة الأجهزة المتصلة بالشبكة والتحكم بها");
-        a.deck.render(a.body, "dev");
         EditText search = a.field("بحث بالاسم أو IP أو MAC", "");
-        TextView wait = a.card("جارٍ القراءة...", a.color(4), null);
-        List<TextView> cards = new ArrayList<>();
-        a.watch(search, key -> {
-            for (TextView c : cards)
-                c.setVisibility(c.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(key)
-                    ? android.view.View.VISIBLE : android.view.View.GONE);
-        });
+        LinearLayout stats = new LinearLayout(a);
+        stats.setLayoutDirection(android.view.View.LAYOUT_DIRECTION_RTL);
+        stats.setGravity(android.view.Gravity.CENTER);
+        a.body.addView(stats);
+        LinearLayout out = new LinearLayout(a);
+        out.setOrientation(LinearLayout.VERTICAL);
+        a.body.addView(out);
+        a.watch(search, key -> filter(out, key));
         a.task(() -> new JSONObject()
             .put("lease", new JSONArray(a.api.call("GET", "ip/dhcp-server/lease", null)))
             .put("filter", new JSONArray(a.api.call("GET", "ip/firewall/filter", null))).toString(), r -> {
             JSONObject all = new JSONObject(r);
-            JSONArray leases = all.getJSONArray("lease"), rules = all.getJSONArray("filter");
+            JSONArray leases = all.getJSONArray("lease"), rules = all.getJSONArray("filter"), devs = new JSONArray();
             List<String> blocked = new ArrayList<>();
             for (int i = 0; i < rules.length(); i++) blocked.add(rules.getJSONObject(i).optString("comment"));
             int on = 0;
-            for (int i = 0; i < leases.length(); i++) if (leases.getJSONObject(i).optString("status").equals("bound")) on++;
-            wait.setText("إجمالي الأجهزة: " + leases.length() + "   •   🟢 متصل: " + on + "   •   ⚪ غير متصل: " + (leases.length() - on));
-            wait.setGravity(android.view.Gravity.CENTER);
             for (int i = 0; i < leases.length(); i++) {
                 JSONObject o = leases.getJSONObject(i);
-                String mac = o.optString("mac-address"), ip = o.optString("address");
-                String name = o.optString("comment", o.optString("host-name", "جهاز غير معروف"));
-                boolean isBlocked = blocked.contains("app-block-" + mac), online = o.optString("status").equals("bound");
-                TextView c = a.card((isBlocked ? "⛔ " : online ? "🟢 " : "⚪ ") + (name.toLowerCase().contains("docker") ? "🐳 " : name.toUpperCase().contains("ASUSTOR") ? "🗄 " : "📱 ") + name + "\n" + ip + "  •  " + mac, a.color(3),
-                    () -> device(o.optString(".id"), name, ip, mac));
-                cards.add(c);
-                if (!c.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT)))
-                    c.setVisibility(android.view.View.GONE);
+                String mac = o.optString("mac-address");
+                boolean online = o.optString("status").equals("bound");
+                if (online) on++;
+                devs.put(new JSONObject().put("id", o.optString(".id")).put("mac", mac).put("ip", o.optString("address"))
+                    .put("name", o.optString("comment", o.optString("host-name", "جهاز غير معروف")))
+                    .put("on", online).put("blocked", blocked.contains("app-block-" + mac)));
             }
+            a.prefs.edit().putString("devs", devs.toString()).apply();
+            TextView count = new TextView(a);
+            count.setText("إجمالي الأجهزة: " + leases.length() + "\n🟢 متصل: " + on + "\n⚪ غير متصل: " + (leases.length() - on));
+            count.setTextColor(a.color(3));
+            count.setTextSize(15);
+            stats.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
+            Dash.Live ring = new Dash.Live(a, Dash.Live.RING, 0xff22d3ff, "متصل");
+            stats.addView(ring, new LinearLayout.LayoutParams(a.dp(130), a.dp(130)));
+            ring.set(leases.length() > 0 ? 100 * on / leases.length() : 0);
+            a.deck.render(out, "dev");
+            filter(out, search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT));
         });
     }
 
-    private void device(String id, String name, String ip, String mac) {
+    private void filter(android.view.ViewGroup v, String key) {
+        for (int i = 0; i < v.getChildCount(); i++) {
+            android.view.View c = v.getChildAt(i);
+            if (c instanceof Deck.Glow) c.setVisibility(String.valueOf(c.getContentDescription()).toLowerCase(java.util.Locale.ROOT).contains(key)
+                ? android.view.View.VISIBLE : android.view.View.GONE);
+            else if (c instanceof android.view.ViewGroup) filter((android.view.ViewGroup) c, key);
+        }
+    }
+
+    void bulk() {
+        try {
+            JSONArray devs = new JSONArray(a.prefs.getString("devs", "[]"));
+            String[] names = new String[devs.length()], macs = new String[devs.length()];
+            boolean[] on = new boolean[devs.length()];
+            for (int i = 0; i < names.length; i++) {
+                names[i] = devs.getJSONObject(i).getString("name");
+                macs[i] = devs.getJSONObject(i).getString("mac");
+            }
+            new android.app.AlertDialog.Builder(a).setTitle("حدد الأجهزة")
+                .setMultiChoiceItems(names, on, (d, i, x) -> on[i] = x)
+                .setPositiveButton("⛔ حجب", (d, w) -> apply(macs, on, true))
+                .setNegativeButton("🔓 رفع الحجب", (d, w) -> apply(macs, on, false))
+                .setNeutralButton("إلغاء", null).show();
+        } catch (org.json.JSONException e) { a.message("خطأ", String.valueOf(e.getMessage())); }
+    }
+
+    private void apply(String[] macs, boolean[] on, boolean block) {
+        StringBuilder s = new StringBuilder();
+        for (int i = 0; i < macs.length; i++) {
+            if (!on[i] || !macs[i].matches("[0-9A-Fa-f:]{17}")) continue;
+            if (s.length() > 0) s.append("; ");
+            s.append(block ? a.blockScript(macs[i]) : "/ip firewall filter remove [find where comment=\"app-block-" + macs[i]
+                + "\"]; /ipv6 firewall filter remove [find where comment=\"app-block-" + macs[i] + "\"]");
+        }
+        if (s.length() > 0) a.execute(s.toString(), false);
+    }
+
+    void device(String id, String name, String ip, String mac) {
         if (!mac.matches("[0-9A-Fa-f:]{17}") || !ip.matches("[0-9.]+")) return;
         String[] options = {"✏️ تسمية الجهاز", "⛔ حجب الإنترنت", "🔓 رفع الحجب", "🐢 تحديد السرعة", "🚀 إلغاء تحديد السرعة", "📌 تثبيت العنوان", "⚡ إيقاظ (WOL)", "⏰ جدولة الإنترنت"};
         new Sheet(a).setTitle(name).setItems(options, (d, w) -> {

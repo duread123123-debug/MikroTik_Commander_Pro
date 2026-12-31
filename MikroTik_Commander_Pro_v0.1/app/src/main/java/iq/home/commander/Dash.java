@@ -3,16 +3,16 @@ package iq.home.commander;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.*;
+import java.util.*;
 
 /** الرئيسية الجديدة بمؤشرات حية. */
 final class Dash {
-    private static final int CARD = 0xff121a33, EDGE = 0xff2b3a6b, DIM = 0xff9aa6c8,
+    private static final int EDGE = 0xff2b3a6b, DIM = 0xff9aa6c8,
         BLUE = 0xff29c5ff, PURPLE = 0xffa66bff, GREEN = 0xff34e58a, ORANGE = 0xffffa53b;
     private final MainActivity a;
     private TextView router, net, clients, speed, temp, uptime, nas;
@@ -20,54 +20,67 @@ final class Dash {
     private String wan = "ether1";
     Dash(MainActivity a) { this.a = a; }
 
+    private int polling = -1;
+
     void show() {
         a.screen("", "");
         a.body.removeAllViews();
-        Runnable[] t = a.homeTargets();
-
-        LinearLayout head = row();
+        LinearLayout head = new LinearLayout(a);
+        head.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        a.body.addView(head);
         head.addView(label("📶 شبكتي\nإدارة ومراقبة الشبكة", 20, Color.WHITE, Gravity.RIGHT), weight(1));
         head.addView(tap(label("🔎", 22, Color.WHITE, Gravity.CENTER), a::search), size(48, 48));
         head.addView(tap(label("⚙️", 22, Color.WHITE, Gravity.CENTER), () -> a.open(a::settingsPage)), size(48, 48));
+        a.deck.render(a.body, "home");
+    }
 
-        LinearLayout top = card(row(), 0xff2a2170);
+    /** المؤشرات الحية كبطاقات منفصلة حتى تنتقل لأي مكان. */
+    Map<String, View> make() {
+        Map<String, View> m = new HashMap<>();
+        LinearLayout top = new LinearLayout(a);
+        top.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
         dot = new Live(a, Live.DOT, DIM, "");
         top.addView(dot, size(34, 34));
-        router = label("جارٍ الاتصال…\n" + a.api.host, 17, Color.WHITE, Gravity.RIGHT);
+        router = label("جارٍ الاتصال…\n" + a.api.host, 16, Color.WHITE, Gravity.RIGHT);
         top.addView(router, weight(1));
-        top.addView(new Live(a, Live.ROUTER, BLUE, ""), size(110, 80));
-
-        LinearLayout tiles = row();
-        net = tile(tiles, "📡", "الإنترنت", t[0]);
-        clients = tile(tiles, "👥", "المتصلون", t[4]);
-        speed = tile(tiles, "⇅", "السرعة الآن", t[5]);
-        temp = tile(tiles, "🌡", "الحرارة", t[3]);
-
-        LinearLayout gauges = card(row(), CARD);
+        top.addView(new Live(a, Live.ROUTER, BLUE, ""), size(100, 70));
+        m.put("l:router", top);
+        net = tile(m, "l:net", "📡 الإنترنت");
+        clients = tile(m, "l:cli", "👥 المتصلون");
+        speed = tile(m, "l:spd", "⇅ السرعة");
+        temp = tile(m, "l:tmp", "🌡 الحرارة");
         cpu = new Live(a, Live.RING, BLUE, "CPU");
         ram = new Live(a, Live.RING, PURPLE, "RAM");
-        gauges.addView(cpu, new LinearLayout.LayoutParams(0, a.dp(130), 1));
-        gauges.addView(ram, new LinearLayout.LayoutParams(0, a.dp(130), 1));
-
-        LinearLayout up = card(column(), CARD);
-        uptime = label("🕒 مدة التشغيل: …", 17, Color.WHITE, Gravity.CENTER);
+        m.put("l:cpu", cpu);
+        m.put("l:ram", ram);
+        LinearLayout up = column();
+        uptime = label("🕒 مدة التشغيل: …", 16, Color.WHITE, Gravity.CENTER);
         up.addView(uptime);
-        up.addView(new Live(a, Live.WAVE, PURPLE, ""), size(-1, 40));
-
-        LinearLayout box = card(column(), 0xff0f2b33);
-        LinearLayout h = new LinearLayout(a);
-        h.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        h.setGravity(Gravity.CENTER_VERTICAL);
-        box.addView(h);
+        up.addView(new Live(a, Live.WAVE, PURPLE, ""), size(-1, 36));
+        m.put("l:up", up);
+        LinearLayout box = column();
         nasDot = new Live(a, Live.DOT, DIM, "");
-        h.addView(label("🗄 جهاز NAS", 19, Color.WHITE, Gravity.RIGHT), weight(1));
-        h.addView(nasDot, size(30, 30));
-        nas = label("جارٍ الفحص…", 14, DIM, Gravity.RIGHT);
+        box.addView(nasDot, size(26, 26));
+        box.addView(label("🗄 جهاز NAS", 17, Color.WHITE, Gravity.CENTER));
+        nas = label("جارٍ الفحص…", 13, DIM, Gravity.CENTER);
         box.addView(nas);
-        tap(box, () -> a.open(a.nas::screen));
+        m.put("l:nas", box);
+        if (polling != a.gen) {
+            int g = polling = a.gen;
+            a.body.post(() -> poll(g, 0));
+        }
+        return m;
+    }
 
-        a.deck.render(a.body, "home");
-        poll(a.gen, 0);
+    private TextView tile(Map<String, View> m, String id, String name) {
+        LinearLayout box = column();
+        box.setGravity(Gravity.CENTER);
+        box.addView(label(name, 12, Color.WHITE, Gravity.CENTER));
+        TextView value = label("…", 12, DIM, Gravity.CENTER);
+        box.addView(value);
+        m.put(id, box);
+        return value;
     }
 
     private void poll(int g, int n) {
@@ -171,47 +184,10 @@ final class Dash {
     private <T extends View> T tap(T v, Runnable r) { v.setOnClickListener(x -> r.run()); return v; }
     private LinearLayout.LayoutParams weight(int w) { return new LinearLayout.LayoutParams(0, -2, w); }
     private LinearLayout.LayoutParams size(int w, int h) { return new LinearLayout.LayoutParams(w < 0 ? w : a.dp(w), a.dp(h)); }
-    private LinearLayout column() { LinearLayout l = new Deck.Glow(a); l.setOrientation(LinearLayout.VERTICAL); return l; }
-
-    private LinearLayout row() {
-        LinearLayout l = new Deck.Glow(a);
-        l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        a.body.addView(l);
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.VERTICAL);
         return l;
-    }
-
-    private void paint(View v, int color) {
-        ((Deck.Glow) v).glow = true;
-        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{color, CARD});
-        d.setCornerRadius(a.dp(20));
-        d.setStroke(a.dp(1), EDGE);
-        v.setBackground(d);
-        v.setPadding(a.dp(10), a.dp(10), a.dp(10), a.dp(10));
-    }
-
-    /** يلبس الصف أو العمود شكل البطاقة. */
-    private LinearLayout card(LinearLayout l, int color) {
-        paint(l, color);
-        if (l.getParent() == null) a.body.addView(l);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.setMargins(0, a.dp(5), 0, a.dp(5));
-        l.setLayoutParams(p);
-        return l;
-    }
-
-    private TextView tile(LinearLayout row, String icon, String name, Runnable run) {
-        LinearLayout box = column();
-        paint(box, CARD);
-        box.setPadding(a.dp(2), a.dp(10), a.dp(2), a.dp(10));
-        box.addView(label(icon, 22, Color.WHITE, Gravity.CENTER));
-        box.addView(label(name, 12, Color.WHITE, Gravity.CENTER));
-        TextView value = label("", 12, DIM, Gravity.CENTER);
-        box.addView(value);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -1, 1);
-        p.setMargins(a.dp(3), a.dp(4), a.dp(3), a.dp(4));
-        row.addView(tap(box, run), p);
-        return value;
     }
 
     /** رسوم متحركة: حلقة، موجة، نقطة نابضة، راوتر. */

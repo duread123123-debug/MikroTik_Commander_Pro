@@ -23,6 +23,7 @@ final class Deck {
         int order, w, h, color;
         Runnable run;
     }
+    private Map<String, View> live = new HashMap<>();
 
     private static final String[] COLOR_NAMES = {"سماوي متوهج", "بنفسجي", "وردي نيون", "أخضر نيون", "ذهبي", "برتقالي", "أحمر", "قوس قزح"};
     private static final int[] COLORS = {0xff22d3ff, 0xffa66bff, 0xffff4fd8, 0xff39ff88, 0xffffd23f, 0xffff8a3d, 0xffff4d6d, 0};
@@ -30,6 +31,29 @@ final class Deck {
     private Map<String, Card> all() {
         Map<String, Card> m = new LinkedHashMap<>();
         Runnable[] t = a.homeTargets();
+        String[] ids = {"router", "net", "cli", "spd", "tmp", "cpu", "ram", "up", "nas"};
+        int[] ws = {12, 3, 3, 3, 3, 6, 6, 12, 12}, hs = {100, 100, 100, 100, 100, 140, 140, 90, 110};
+        Runnable[] go = {a::refresh, t[0], t[4], t[5], t[3], a::refresh, a::refresh, a::refresh, () -> a.open(a.nas::screen)};
+        String[] names = {"الراوتر", "الإنترنت", "المتصلون", "السرعة", "الحرارة", "المعالج", "الذاكرة", "مدة التشغيل", "NAS"};
+        for (int i = 0; i < ids.length; i++)
+            add(m, "l:" + ids[i], "", names[i], "", "home", ws[i], hs[i], 0xff17224a, go[i]);
+        add(m, "bulk", "💡", "إجراءات جماعية", "على أجهزة محددة", "dev", 6, 100, 0xff3a2a18, a.extras::bulk);
+        add(m, "hide", "🙈", "إخفاء/إظهار الشرح", "تبسيط الواجهة", "dev", 6, 100, 0xff0f3a35, () -> {
+            a.prefs.edit().putBoolean("no-sub", !a.prefs.getBoolean("no-sub", false)).apply();
+            a.refresh();
+        });
+        try {
+            org.json.JSONArray devs = new org.json.JSONArray(a.prefs.getString("devs", "[]"));
+            for (int i = 0; i < devs.length(); i++) {
+                org.json.JSONObject o = devs.getJSONObject(i);
+                String name = o.getString("name"), mac = o.getString("mac"), ip = o.getString("ip"), id = o.getString("id");
+                String low = name.toLowerCase(Locale.ROOT);
+                String icon = low.contains("docker") ? "🐳" : low.contains("asustor") ? "🗄" : "📱";
+                String state = o.getBoolean("blocked") ? "⛔" : o.getBoolean("on") ? "🟢" : "⚪";
+                add(m, "d:" + mac, "", state + " " + icon + " " + name, ip + "  •  " + mac, "dev", 12, 80, 0xff141d3d,
+                    () -> a.extras.device(id, name, ip, mac));
+            }
+        } catch (org.json.JSONException ignored) { }
         add(m, "audit", "✅", "فحص الشبكة", "", "home", 4, 92, 0xff0f3a35, t[6]);
         add(m, "safe", "🛟", "الوضع الآمن", "", "home", 4, 92, 0xff2a2170, () -> a.open(a.safe::screen));
         add(m, "fix", "🧯", "مشاكل شائعة", "", "home", 4, 92, 0xff3a2a18, () -> a.open(a.problems::screen));
@@ -57,7 +81,7 @@ final class Deck {
             add(m, id, "🗂", "بطاقة", "بطاقتي", "home", 6, 100, 0xff17224a, () -> a.open(() -> folder(id)));
         }
         for (Card c : m.values()) {
-            c.name = a.prefs.getString("deck-name:" + c.id, c.name);
+            if (!c.id.startsWith("d:")) c.name = a.prefs.getString("deck-name:" + c.id, c.name);
             String[] s = a.prefs.getString("deck:" + c.id, "").split(";");
             if (s.length != 4) continue;
             try {
@@ -95,6 +119,7 @@ final class Deck {
         List<Card> list = new ArrayList<>();
         for (Card c : all().values()) if (c.page.equals(page)) list.add(c);
         Collections.sort(list, (x, y) -> x.order - y.order);
+        for (Card c : list) if (c.id.startsWith("l:")) { live = a.dash.make(); break; }
         LinearLayout row = null;
         int used = 12;
         for (Card c : list) {
@@ -136,8 +161,14 @@ final class Deck {
         GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{c.color, 0xff0e1530});
         bg.setCornerRadius(a.dp(20));
         v.setBackground(bg);
-        String[] lines = {c.icon, c.name, c.h >= 90 ? c.sub : ""};
-        for (int i = 0; i < 3; i++) {
+        String[] lines = {c.icon, c.name, c.h >= 80 && !a.prefs.getBoolean("no-sub", false) ? c.sub : ""};
+        View in = live.get(c.id);
+        if (in != null) {
+            if (in.getParent() != null) ((android.view.ViewGroup) in.getParent()).removeView(in);
+            v.addView(in, new LinearLayout.LayoutParams(-1, -1));
+        }
+        v.setContentDescription(c.name + " " + c.sub);
+        for (int i = 0; in == null && i < 3; i++) {
             if (lines[i].isEmpty() || (i == 0 && c.h < 90)) continue;
             TextView t = new TextView(a);
             t.setText(lines[i]);
