@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
     final AiHelp ai = new AiHelp(this);
     final Coach coach = new Coach(this);
     final Cards cards = new Cards(this);
+    final Pro pro = new Pro(this);
     final Help help = new Help(this);
     final Nav nav = new Nav(this);
     final Backup backup = new Backup(this);
@@ -300,6 +301,16 @@ public class MainActivity extends Activity {
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
         if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
         LinearLayout here = body;
+        boolean simple = prefs.getBoolean("simple", false);
+        button(simple ? "👁 إظهار الشرح" : "🙈 إخفاء الشرح", color(4), () -> {
+            prefs.edit().putBoolean("simple", !simple).apply();
+            refresh();
+        });
+        if (title.contains("شبكتي")) {
+            button("🩺 افحصلي شبكتي", color(2), () -> open(pro::check));
+            button("📱 إجراءات على جهاز", color(2), () -> open(pro::devices));
+            button("↩️ رجّعني مثل قبل", color(4), () -> open(plus::restore));
+        }
         cards.screen = title;
         if (title.contains("شبكتي")) button("📐 ↺ إرجاع كل البطاقات لمكانها", color(4), cards::resetAll);
         if (title.contains("شبكتي")) button("⭐ أوامر سهلة بشرحها", color(2), () -> open(() -> Easy.show(this)));
@@ -471,6 +482,7 @@ public class MainActivity extends Activity {
         boolean themed = col == color(2) || col == color(3) || col == color(4);
         Ui.decorate(t, s, themed ? color(3) : col, color(4), dp(40), click != null);
         if (click != null) t.post(() -> cards.apply(t));
+        else if (prefs.getBoolean("simple", false) && (s.startsWith("💡") || s.startsWith("▶️") || s.startsWith("📖"))) t.setVisibility(View.GONE);
         t.setTextSize(14 * zoom());
         t.setElevation(0);
         // في الفاتح: بطاقات التنبيه بخلفية هادئة ولون أغمق حتى تنقرأ

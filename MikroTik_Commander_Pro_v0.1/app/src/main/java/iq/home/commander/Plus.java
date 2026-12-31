@@ -164,7 +164,7 @@ final class Plus {
     }
 
     // ───── الاسترجاع ─────
-    private void restore() {
+    void restore() {
         a.screen("♻️ استرجاع نسخة", "الاسترجاع يبدل كل الإعدادات ويعيد تشغيل الراوتر");
         a.request("GET", "file", null, r -> {
             JSONArray l = new JSONArray(r);
