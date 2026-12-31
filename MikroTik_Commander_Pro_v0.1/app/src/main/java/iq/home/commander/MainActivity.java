@@ -69,7 +69,6 @@ public class MainActivity extends Activity {
     final Plus plus = new Plus(this);
     final SmartSearch smart = new SmartSearch(this);
     final Guide guide = new Guide(this);
-    final AiHelp ai = new AiHelp(this);
     final Coach coach = new Coach(this);
     final Cards cards = new Cards(this);
     final Pro pro = new Pro(this);
@@ -102,6 +101,8 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle b) {
         prefs = getPreferences(0);
+        // نمسح مفاتيح الذكاء الاصطناعي المحفوظة من النسخ القديمة
+        for (String k : prefs.getAll().keySet().toArray(new String[0])) if (k.startsWith("ai:")) prefs.edit().remove(k).apply();
         try { theme = Integer.parseInt(prefs.getString("t", "0")); } catch (NumberFormatException e) { theme = 0; }
         if (theme < 0 || theme >= COLORS.length) theme = 0;
         setTheme(DARK[theme] ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
