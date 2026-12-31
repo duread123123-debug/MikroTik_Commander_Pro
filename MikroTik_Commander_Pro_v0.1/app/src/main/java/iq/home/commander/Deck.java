@@ -24,6 +24,8 @@ final class Deck {
         Runnable run;
     }
     private Map<String, View> live = new HashMap<>();
+    static boolean still;
+    private boolean editing;
 
     private static final String[] COLOR_NAMES = {"سماوي متوهج", "بنفسجي", "وردي نيون", "أخضر نيون", "ذهبي", "برتقالي", "أحمر", "قوس قزح"};
     private static final int[] COLORS = {0xff22d3ff, 0xffa66bff, 0xffff4fd8, 0xff39ff88, 0xffffd23f, 0xffff8a3d, 0xffff4d6d, 0};
@@ -33,7 +35,7 @@ final class Deck {
         Runnable[] t = a.homeTargets();
         String[] ids = {"router", "net", "cli", "spd", "tmp", "cpu", "ram", "up", "nas"};
         int[] ws = {12, 3, 3, 3, 3, 6, 6, 12, 12}, hs = {100, 100, 100, 100, 100, 140, 140, 90, 110};
-        Runnable[] go = {a::refresh, t[0], t[4], t[5], t[3], a::refresh, a::refresh, a::refresh, () -> a.open(a.nas::screen)};
+        Runnable[] go = {a::refresh, () -> a.open(t[0]), () -> a.open(t[4]), () -> a.open(t[5]), () -> a.open(t[3]), a::refresh, a::refresh, a::refresh, () -> a.open(a.nas::screen)};
         String[] names = {"الراوتر", "الإنترنت", "المتصلون", "السرعة", "الحرارة", "المعالج", "الذاكرة", "مدة التشغيل", "NAS"};
         for (int i = 0; i < ids.length; i++)
             add(m, "l:" + ids[i], "", names[i], "", "home", ws[i], hs[i], 0xff17224a, go[i]);
@@ -54,15 +56,15 @@ final class Deck {
                     () -> a.extras.device(id, name, ip, mac));
             }
         } catch (org.json.JSONException ignored) { }
-        add(m, "audit", "✅", "فحص الشبكة", "", "home", 4, 92, 0xff0f3a35, t[6]);
+        add(m, "audit", "✅", "فحص الشبكة", "", "home", 4, 92, 0xff0f3a35, () -> a.open(t[6]));
         add(m, "safe", "🛟", "الوضع الآمن", "", "home", 4, 92, 0xff2a2170, () -> a.open(a.safe::screen));
         add(m, "fix", "🧯", "مشاكل شائعة", "", "home", 4, 92, 0xff3a2a18, () -> a.open(a.problems::screen));
         add(m, "undo", "↩️", "تراجع", "", "home", 6, 92, 0xff16325c, a.undo::askLast);
         add(m, "reboot", "⏻", "إعادة التشغيل", "", "home", 6, 92, 0xff3a1840, () -> a.execute("/system reboot", false));
-        add(m, "devices", "📱", "الأجهزة", "كل المتصلين", "home", 12, 80, 0xff1b2a55, t[4]);
-        add(m, "usage", "📈", "الاستهلاك", "الأجهزة والبيانات", "home", 12, 80, 0xff0f3a35, t[14]);
-        add(m, "tools", "🧰", "أدوات إضافية", "جدولة واسترجاع", "home", 12, 80, 0xff2f1a4d, t[18]);
-        add(m, "vpn", "🛡", "الوصول من الخارج", "WireGuard", "home", 12, 80, 0xff3a2a18, t[15]);
+        add(m, "devices", "📱", "الأجهزة", "كل المتصلين", "home", 12, 80, 0xff1b2a55, () -> a.open(t[4]));
+        add(m, "usage", "📈", "الاستهلاك", "الأجهزة والبيانات", "home", 12, 80, 0xff0f3a35, () -> a.open(t[14]));
+        add(m, "tools", "🧰", "أدوات إضافية", "جدولة واسترجاع", "home", 12, 80, 0xff2f1a4d, () -> a.open(t[18]));
+        add(m, "vpn", "🛡", "الوصول من الخارج", "WireGuard", "home", 12, 80, 0xff3a2a18, () -> a.open(t[15]));
         add(m, "lists", "✨", "كل قوائم الراوتر", "مقروءة من جهازك", "sec", 4, 120, 0xff10306b, () -> a.open(() -> a.explorer.menu("")));
         add(m, "quick", "🚀", "المهام السريعة", "إجراءات شائعة", "sec", 4, 120, 0xff3a2a18, () -> a.open(a.problems::screen));
         add(m, "learn", "💡", "شرح وطرق العمل", "أدلة وشروحات", "sec", 4, 120, 0xff2a1760, () -> a.open(a.guide::screen));
@@ -113,6 +115,14 @@ final class Deck {
     }
 
     void render(LinearLayout out, String page) {
+        still = a.prefs.getBoolean("still", false);
+        TextView bar = new TextView(a);
+        bar.setText(editing ? "✅ إنهاء التعديل  (اضغط أي بطاقة)" : "✏️ تعديل البطاقات");
+        bar.setTextColor(editing ? 0xff39ff88 : 0xff9aa6c8);
+        bar.setGravity(Gravity.CENTER);
+        bar.setPadding(0, a.dp(10), 0, a.dp(10));
+        bar.setOnClickListener(v -> { editing = !editing; a.refresh(); });
+        out.addView(bar);
         LinearLayout box = new LinearLayout(a);
         box.setOrientation(LinearLayout.VERTICAL);
         out.addView(box);
@@ -140,17 +150,36 @@ final class Deck {
         more.setTextColor(0xff9aa6c8);
         more.setGravity(Gravity.CENTER);
         more.setPadding(0, a.dp(12), 0, a.dp(12));
-        more.setOnClickListener(v -> new Sheet(a).setTitle("تخصيص").setItems(new String[]{"➕ إضافة بطاقة", "🎨 لون الضوء", "↩️ ترتيب الأصلي"}, (d, w) -> {
+        more.setOnClickListener(v -> new Sheet(a).setTitle("تخصيص").setItems(new String[]{"➕ إضافة بطاقة (فولدر)", "🎨 لون الضوء",
+            still ? "▶️ تشغيل الحركة" : "⏸ إيقاف الحركة", "↩️ إرجاع كل شي للأصل"}, (d, w) -> {
             if (w == 0) ask("اسم البطاقة", "", name -> create(name, page));
             else if (w == 1) colors();
-            else {
-                android.content.SharedPreferences.Editor e = a.prefs.edit();
-                for (String k : a.prefs.getAll().keySet()) if (k.startsWith("deck:")) e.remove(k);
-                e.apply();
-                a.refresh();
-            }
+            else if (w == 2) { a.prefs.edit().putBoolean("still", !still).apply(); a.refresh(); }
+            else new Sheet(a).setTitle("إرجاع للأصل").setMessage("ترجع الأماكن والأحجام والأسماء والألوان، وتنحذف البطاقات اللي ضفتها.")
+                .setNegativeButton("إلغاء", null).setPositiveButton("أرجع", (x, y) -> reset()).show();
         }).show());
         box.addView(more);
+    }
+
+    private void reset() {
+        android.content.SharedPreferences.Editor e = a.prefs.edit();
+        for (String k : a.prefs.getAll().keySet()) if (k.startsWith("deck:") || k.startsWith("deck-name:")) e.remove(k);
+        e.remove("deck-custom").remove("no-sub").remove("glow").remove("still").apply();
+        editing = false;
+        a.refresh();
+    }
+
+    private void step(Card c, int by) {
+        List<Card> list = new ArrayList<>();
+        for (Card k : all().values()) if (k.page.equals(c.page)) list.add(k);
+        Collections.sort(list, (x, y) -> x.order - y.order);
+        int at = 0;
+        while (at < list.size() && !list.get(at).id.equals(c.id)) at++;
+        int to = at + by;
+        if (at >= list.size() || to < 0 || to >= list.size()) return;
+        Collections.swap(list, at, to);
+        for (int i = 0; i < list.size(); i++) { list.get(i).order = i * 10; put(list.get(i)); }
+        a.refresh();
     }
 
     private View view(Card c) {
@@ -178,7 +207,7 @@ final class Deck {
             t.setMaxLines(2);
             v.addView(t);
         }
-        v.setOnClickListener(x -> c.run.run());
+        v.setOnClickListener(x -> { if (editing) menu(c.id); else c.run.run(); });
         v.setOnLongClickListener(x -> x.startDragAndDrop(ClipData.newPlainText("card", c.id), new View.DragShadowBuilder(x), c.id, 0));
         v.setOnDragListener((x, e) -> {
             if (e.getAction() == DragEvent.ACTION_DROP && e.getLocalState() instanceof String) {
@@ -223,15 +252,17 @@ final class Deck {
         Map<String, Card> m = all();
         Card c = m.get(id);
         if (c == null) return;
-        String[] items = {"↔️ العرض", "↕️ الطول", "✏️ الاسم", "📤 انقل إلى", "🎨 لون الضوء", id.startsWith("u") ? "🗑 حذف البطاقة" : "إغلاق"};
+        String[] items = {"➕ عرض أكبر", "➖ عرض أصغر", "⬆️ طول أكبر", "⬇️ طول أصغر", "◀️ قدّم", "▶️ أخّر",
+            "📤 انقل إلى قسم أو فولدر", "✏️ الاسم", id.startsWith("u") ? "🗑 حذف البطاقة" : "إغلاق"};
         new Sheet(a).setTitle(c.name).setItems(items, (d, w) -> {
-            if (w == 0) new Sheet(a).setTitle("العرض").setItems(new String[]{"ربع", "ثلث", "نصف", "كامل"},
-                (x, i) -> { c.w = new int[]{3, 4, 6, 12}[i]; put(c); a.refresh(); }).show();
-            else if (w == 1) new Sheet(a).setTitle("الطول").setItems(new String[]{"قصير", "متوسط", "طويل", "طويل جداً"},
-                (x, i) -> { c.h = new int[]{70, 100, 140, 200}[i]; put(c); a.refresh(); }).show();
-            else if (w == 2) ask("اسم البطاقة", c.name, name -> { a.prefs.edit().putString("deck-name:" + id, name).apply(); a.refresh(); });
-            else if (w == 3) targets(m, c);
-            else if (w == 4) colors();
+            if (w < 4) {
+                if (w < 2) c.w = Math.max(3, Math.min(12, c.w + (w == 0 ? 3 : -3)));
+                else c.h = Math.max(60, Math.min(260, c.h + (w == 2 ? 20 : -20)));
+                put(c);
+                a.refresh();
+            } else if (w < 6) step(c, w == 4 ? -1 : 1);
+            else if (w == 6) targets(m, c);
+            else if (w == 7) ask("اسم البطاقة", c.name, name -> { a.prefs.edit().putString("deck-name:" + id, name).apply(); a.refresh(); });
             else if (id.startsWith("u")) {
                 for (Card k : m.values()) if (k.page.equals(id)) { k.page = c.page; put(k); }
                 a.prefs.edit().putString("deck-custom", a.prefs.getString("deck-custom", "").replace(id + ",", ""))
@@ -292,7 +323,7 @@ final class Deck {
             SweepGradient s = new SweepGradient(w / 2, h / 2, color != 0
                 ? new int[]{color & 0x33ffffff, color, color & 0x33ffffff, color & 0x33ffffff}
                 : new int[]{0xff22d3ff, 0xffa66bff, 0xffff4fd8, 0xffffd23f, 0xff39ff88, 0xff22d3ff}, null);
-            turn.setRotate((android.os.SystemClock.uptimeMillis() % 4000) * .09f, w / 2, h / 2);
+            turn.setRotate(still ? 0 : (android.os.SystemClock.uptimeMillis() % 4000) * .09f, w / 2, h / 2);
             s.setLocalMatrix(turn);
             p.setShader(s);
             p.setStyle(Paint.Style.STROKE);
@@ -301,7 +332,7 @@ final class Deck {
                 p.setAlpha(i == 0 ? 60 : 255);
                 c.drawRoundRect(d, d, w - d, h - d, 20 * d, 20 * d, p);
             }
-            postInvalidateDelayed(50);
+            if (!still) postInvalidateDelayed(50);
         }
     }
 

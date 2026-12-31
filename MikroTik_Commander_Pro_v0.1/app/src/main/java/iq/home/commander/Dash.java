@@ -29,7 +29,7 @@ final class Dash {
         head.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         a.body.addView(head);
         head.addView(label("📶 شبكتي\nإدارة ومراقبة الشبكة", 20, Color.WHITE, Gravity.RIGHT), weight(1));
-        head.addView(tap(label("🔎", 22, Color.WHITE, Gravity.CENTER), a::search), size(48, 48));
+        head.addView(tap(label("🔎", 22, Color.WHITE, Gravity.CENTER), () -> a.open(a::search)), size(48, 48));
         head.addView(tap(label("⚙️", 22, Color.WHITE, Gravity.CENTER), () -> a.open(a::settingsPage)), size(48, 48));
         a.deck.render(a.body, "home");
     }
@@ -210,7 +210,7 @@ final class Dash {
         void set(int v) {
             if (anim != null) anim.cancel();
             anim = ValueAnimator.ofFloat(shown, v);
-            anim.setDuration(900);
+            anim.setDuration(Deck.still ? 0 : 900);
             anim.addUpdateListener(x -> { shown = (float) x.getAnimatedValue(); invalidate(); });
             anim.start();
             setContentDescription(name + " " + v + "%");
@@ -218,7 +218,7 @@ final class Dash {
 
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight(), d = getResources().getDisplayMetrics().density;
-            float phase = (android.os.SystemClock.uptimeMillis() % 2000) / 2000f;
+            float phase = Deck.still ? 0.25f : (android.os.SystemClock.uptimeMillis() % 2000) / 2000f;
             float beat = (float) (0.5 + 0.5 * Math.sin(phase * 2 * Math.PI));
             p.setStyle(Paint.Style.FILL);
             p.setColor(color);
@@ -266,7 +266,7 @@ final class Dash {
                 c.drawLine(w * .28f, h * .72f, w * .72f, h * .72f, p);
             }
             p.setAlpha(255);
-            postInvalidateDelayed(40);
+            if (!Deck.still) postInvalidateDelayed(40);
         }
     }
 }
