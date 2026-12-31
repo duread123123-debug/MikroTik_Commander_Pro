@@ -77,8 +77,6 @@ final class Help {
                     a.coach.card(found.get(0));
                 }
             }
-            a.button("✨ اسأل الذكاء عن هاي الشاشة", a.color(2),
-                () -> a.ai.ask("اشرحلي كل زر بهاي الشاشة وشنو يسوي: " + title + "، الأزرار: " + String.join("، ", clicks)));
             a.button("📖 القاموس كله", a.color(4), () -> a.open(this::dictionary));
         });
     }
