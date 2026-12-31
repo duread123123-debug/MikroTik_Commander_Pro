@@ -538,8 +538,21 @@ public class MainActivity extends Activity {
 
     void message(String title, String m) {
         if (isFinishing()) return;
-        new Sheet(this).setTitle(title).setMessage(m).setPositiveButton("تم", null)
+        android.app.AlertDialog box = new Sheet(this).setTitle(title).setMessage(m).setPositiveButton("تم", null)
             .setNeutralButton("نسخ", (d, w) -> copy(m)).show();
+        if (title.equals("النتيجة")) frameResult(box);
+    }
+
+    /** إطار عرض النتائج: السمك نسبة من 0 إلى 100، واللون يختاره المستخدم من المظهر. */
+    private void frameResult(android.app.AlertDialog box) {
+        android.util.TypedValue v = new android.util.TypedValue();
+        box.getContext().getTheme().resolveAttribute(android.R.attr.colorBackgroundFloating, v, true);
+        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+        g.setColor(v.resourceId != 0 ? box.getContext().getColor(v.resourceId) : v.data);
+        g.setCornerRadius(dp(16));
+        int percent = prefs.contains("rw") ? pref("rw") : 30;
+        if (percent > 0) g.setStroke(Math.max(1, dp(12) * percent / 100), prefs.contains("rc") ? pref("rc") : 0xff3b82f6);
+        box.getWindow().setBackgroundDrawable(new android.graphics.drawable.InsetDrawable(g, dp(12)));
     }
 
     void copy(String s) {

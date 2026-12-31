@@ -48,10 +48,44 @@ final class Easy {
         "نسخة احتياطية|يحفظ كل الإعدادات بملف|ترجعها وقت الخراب|/system backup save name={اسم النسخة}|w|تلگاها بقسم file.",
         "الملفات|يعرض ملفات الراوتر|تتأكد من النسخة|/file print|r|ملف .backup هو النسخة.",
         "فحص التحديثات|يسأل وما يثبت|تعرف إصدارك|/system package update check-for-updates|r|New version يعني أكو أحدث.",
-        "إعادة تشغيل|النت يوقف دقيقة أو دقيقتين|يحل التعليق|/system reboot|w|انتظر وارجع ادخل."};
+        "إعادة تشغيل|النت يوقف دقيقة أو دقيقتين|يحل التعليق|/system reboot|w|انتظر وارجع ادخل.",
+        "#⚡ السرعة والاستهلاك",
+        "سرعة النت هسه|يقيس المار من ether1 (منفذ المزود عادة)|تعرف السحب|/interface monitor-traffic ether1 once|r|rx تنزيل، tx رفع.",
+        "منو يسحب النت؟|يراقب 5 ثواني|تعرف الجهاز المستهلك|/tool torch interface=bridge duration=5s|r|أكبر رقم هو أكثر جهاز.",
+        "سرعة كيبل ether2|يعرض ربط المنفذ|تكشف كيبل ضعيف|/interface ethernet monitor ether2 once|r|rate=100Mbps على منفذ جيجا يعني كيبل أو جهاز أبطأ.",
+        "شغل المعالج|يقيس 3 ثواني|تعرف شنو يتعبه|/tool profile duration=3s|r|idle عالي يعني مرتاح.",
+        "التحديدات الحالية|يعرض تحديدات السرعة|تراجع اللي سويته|/queue simple print|r|max-limit هو السقف.",
+        "إلغاء تحديد سرعة|يحذف تحديد باسمه|يرجع الجهاز لسرعته|/queue simple remove {اسم التحديد}|w|إذا تريده سوّه من جديد.",
+        "#👨‍👩‍👧 البيت والأطفال",
+        "حجب موقع|اسم الموقع يروح لعنوان فارغ|للأطفال. يشتغل إذا الجهاز يستعمل DNS الراوتر|/ip dns static add name={اسم الموقع} address=127.0.0.1 comment=easy-site|w|للتراجع: «رفع حجب المواقع».",
+        "رفع حجب المواقع|يحذف كل حجب مواقع سويته من هنا|ترجع المواقع|/ip dns static remove [find comment=easy-site]|w|يشيل easy-site بس.",
+        "طرد جهاز من الواي فاي|يفصله هسه، ويگدر يرجع|إعادة اتصال|/interface wifi registration-table remove [find mac-address={عنوان MAC}]|w|للمنع الدائم استعمل «منع من الواي فاي».",
+        "منع من الواي فاي|الجهاز ما يگدر يتصل|للغرباء|/interface wifi access-list add mac-address={عنوان MAC} action=reject comment=easy-wifi|w|للتراجع: «رفع منع الواي فاي».",
+        "رفع منع الواي فاي|يحذف المنع اللي سويته من هنا|يرجع الأجهزة|/interface wifi access-list remove [find comment=easy-wifi]|w|يشيل easy-wifi بس.",
+        "واي فاي يطفي بالليل|مهمة تطفي الشبكة 1 الليل|وقت نوم|/system scheduler add name=easy-wifi-off start-time=01:00:00 interval=1d on-event=\"/interface wifi disable {اسم الشبكة}\"|w|ضيف وياها «واي فاي يشتغل الصبح».",
+        "واي فاي يشتغل الصبح|مهمة تشغل الشبكة 6 الصبح|ترجع وحدها|/system scheduler add name=easy-wifi-on start-time=06:00:00 interval=1d on-event=\"/interface wifi enable {اسم الشبكة}\"|w|للإلغاء: «إلغاء جدول الواي فاي».",
+        "إلغاء جدول الواي فاي|يحذف المهمتين|الشبكة تبقى على حالها|/system scheduler remove [find name~\"easy-wifi\"]|w|إذا الشبكة مطفية شغلها.",
+        "تثبيت عنوان جهاز|الجهاز ياخذ نفس العنوان دائماً|يفيد قبل التحديد أو الحجب|/ip dhcp-server lease make-static [find address={عنوان الجهاز}]|w|للتراجع احذف السطر من DHCP.",
+        "#🔎 معلومات أكثر",
+        "عدد أجهزة الواي فاي|يعدها|نظرة سريعة|/interface wifi registration-table print count-only|r|الرقم هو عدد المتصلين.",
+        "عناوين الراوتر|عنوان كل منفذ|تعرف شبكتك|/ip address print|r|اللي على bridge هو عنوان بيتك.",
+        "طرق الخروج|المسارات|تعرف النت من وين يطلع|/ip route print|r|0.0.0.0/0 هو طريق النت.",
+        "البورتات المفتوحة|قواعد NAT|تتأكد ماكو بورت غريب|/ip firewall nat print|r|dst-nat يعني بورت مفتوح من برّه.",
+        "محاولات دخول فاشلة|من السجل|تكشف التخمين|/log print where message~\"login failure\"|r|فارغ يعني ما أكو.",
+        "الأجهزة المجاورة|أجهزة تعلن عن نفسها|تعرف الموصول|/ip neighbor print|r|كل سطر جهاز.",
+        "الوقت والتاريخ|يعرض ساعة الراوتر|المجدول يعتمد عليها|/system clock print|r|إذا غلط اضغط «وقت العراق».",
+        "تغيير اسم الراوتر|يبدل الاسم الظاهر|تميزه|/system identity set name={الاسم الجديد}|w|للتراجع: اكتب الاسم القديم."};
 
     static void show(MainActivity a) {
-        a.screen("⭐ أوامر سهلة", "اختر القسم");
+        a.screen("⭐ أوامر سهلة", "اختر القسم أو دور");
+        android.widget.EditText q = a.field("دور: واي فاي، سرعة، حجب", "");
+        a.button("🔎 دور", a.color(2), () -> {
+            String word = q.getText().toString().trim();
+            if (!word.isEmpty()) a.open(() -> {
+                a.screen("🔎 " + word, "نتائج الأوامر السهلة");
+                for (String e : ALL) if (!e.startsWith("#") && e.contains(word)) card(a, e);
+            });
+        });
         for (int i = 0; i < ALL.length; i++)
             if (ALL[i].startsWith("#")) {
                 int from = i;
@@ -62,18 +96,34 @@ final class Easy {
     private static void section(MainActivity a, int from) {
         a.screen(ALL[from].substring(1), "اقرأ البطاقة واضغطها. التغيير يطلب تأكيد");
         for (int i = from + 1; i < ALL.length && !ALL[i].startsWith("#"); i++) {
-            String[] p = ALL[i].split("\\|");
-            boolean read = p[4].equals("r");
-            a.card((read ? "🔍 " : "⚡ ") + p[0] + "\nإذا نفذته: " + p[1] + "\nالفائدة: " + p[2], a.color(read ? 2 : 3),
-                () -> a.open(() -> {
-                    a.command(new ToolsHelper.Cmd(p[0], p[3], read));
-                    a.card((read ? "📖 شلون تقرا النتيجة: " : "↩️ بعد التنفيذ: ") + p[5], a.color(3), null);
-                }));
+            card(a, ALL[i]);
         }
+    }
+
+    private static void card(MainActivity a, String entry) {
+        String[] p = entry.split("\\|");
+        boolean read = p[4].equals("r");
+        a.card((read ? "🔍 " : "⚡ ") + p[0] + "\nإذا نفذته: " + p[1] + "\nالفائدة: " + p[2], a.color(read ? 2 : 3),
+            () -> a.open(() -> {
+                a.command(new ToolsHelper.Cmd(p[0], p[3], read));
+                a.card((read ? "📖 شلون تقرا النتيجة: " : "↩️ بعد التنفيذ: ") + p[5], a.color(3), null);
+            }));
     }
 
     /** يضيف خلاصة بالعربي فوق نتيجة ping. */
     static String read(String out) {
+        Matcher cpu = Pattern.compile("cpu-load: (\\d+)%").matcher(out);
+        if (cpu.find()) {
+            int load = Integer.parseInt(cpu.group(1));
+            StringBuilder b = new StringBuilder(load < 60 ? "✅ المعالج مرتاح: " : load < 85 ? "⚠️ المعالج مشغول: " : "❌ المعالج تعبان: ").append(load).append('%');
+            String[][] f = {{"free-memory", "الذاكرة الفارغة"}, {"total-memory", "كل الذاكرة"}, {"free-hdd-space", "التخزين الفارغ"},
+                {"uptime", "شغال من"}, {"version", "إصدار النظام"}, {"bad-blocks", "تلف التخزين"}};
+            for (String[] x : f) {
+                Matcher v = Pattern.compile("(?m)^\\s*" + x[0] + ": (.+)$").matcher(out);
+                if (v.find()) b.append('\n').append(x[1]).append(": ").append(v.group(1).trim());
+            }
+            return b + "\n\n— التفاصيل —\n" + out;
+        }
         Matcher m = Pattern.compile("packet-loss=(\\d+)%").matcher(out);
         int loss = -1;
         while (m.find()) loss = Integer.parseInt(m.group(1));

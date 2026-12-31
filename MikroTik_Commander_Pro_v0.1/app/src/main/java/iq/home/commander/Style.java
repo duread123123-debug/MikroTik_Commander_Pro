@@ -181,6 +181,12 @@ final class Style {
             a.refresh();
         });
 
+        a.text("إطار عرض النتائج", 18, a.color(3));
+        slider("سمك إطار النتائج (0 = مخفي)", "%", 0, 100, a.prefs.contains("rw") ? a.pref("rw") : 30, v -> put("rw", v), null);
+        a.button("🎨 لون إطار النتائج", a.color(4), () -> pick("لون إطار النتائج",
+            a.prefs.contains("rc") ? a.pref("rc") : 0xff3b82f6, c -> { put("rc", c); a.refresh(); }));
+        a.button("👁 معاينة الإطار", a.color(2), () -> a.message("النتيجة", "هيج يصير شكل مربع النتيجة."));
+
         a.text("المؤشرات", 18, a.color(3));
         slider("سمك كل المؤشرات والرسوم", "%", 40, 250, a.pref("gw") <= 0 ? 100 : a.pref("gw"), v -> put("gw", v), null);
 
