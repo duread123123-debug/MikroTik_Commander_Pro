@@ -15,9 +15,6 @@ final class Guide {
         a.button("اسأل", a.color(2), () -> {
             question = q.getText().toString().trim();
             a.refresh();
-            // ماكو خطوات محلية: نسأل الذكاء الاصطناعي مباشرة
-            if (!question.isEmpty() && GuideData.find(question).isEmpty()
-                    && a.coach.find(question).isEmpty()) a.ai.ask(question);
         });
         if (question.isEmpty()) {
             a.button("💡 أفكار جاهزة وكل الأدوات", a.color(2), () -> a.open(a.coach::ideas));
@@ -43,7 +40,6 @@ final class Guide {
         for (SmartSearch.Item i : guides) a.coach.card(i);
         if (found.isEmpty() && commands.isEmpty() && guides.isEmpty())
             a.card("ما عرفت المطلوب. اكتبها بكلمات أبسط، مثل: حجب جهاز، نسخة احتياطية، النت بطيء.", a.color(4), null);
-        a.button("✨ ما فادك؟ اسأل Claude / Gemini", a.color(2), () -> a.ai.ask(question));
         a.button("🔎 دور بكل أدوات التطبيق", a.color(4), () -> a.open(a::search));
         a.button("✖ سؤال جديد", a.color(4), () -> { question = ""; a.refresh(); });
     }
