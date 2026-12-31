@@ -56,17 +56,11 @@ final class Winbox {
                 String[] p = line.split("\\|");
                 a.card(p[0] + "\n" + p[2], a.color(3), () -> a.open(() -> a.explorer.menu(p[1])));
             }
-        } else for (int i = 0; i < MENU.length; i++) {
-            if (!MENU[i].startsWith("#")) continue;
-            int at = i;
-            String[] p = MENU[i].substring(1).split("\\|");
-            a.card(p[0] + "\n" + p[1], a.color(3), () -> a.open(() -> section(at)));
-        }
-        a.card("🗂 كل قوائم الراوتر\nأي قائمة غير مذكورة، مقروءة من جهازك", a.color(3), () -> a.open(() -> a.explorer.menu("")));
+        } else a.deck.render(out, "sec");
         a.body = page;
     }
 
-    private void section(int at) {
+    void section(int at) {
         String[] head = MENU[at].substring(1).split("\\|");
         a.screen(Ui.split(head[0])[1], head[1]);
         for (int i = at + 1; i < MENU.length && !MENU[i].startsWith("#"); i++) {

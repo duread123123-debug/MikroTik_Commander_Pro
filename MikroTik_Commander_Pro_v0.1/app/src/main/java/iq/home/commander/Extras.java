@@ -16,8 +16,8 @@ final class Extras {
 
     // ───── الأجهزة ─────
     void devices() {
-        a.screen("📱 الأجهزة", "اضغط على جهاز للتحكم به");
-        a.button("🔄 تحديث", a.color(2), a::refresh);
+        a.screen("📱 الأجهزة", "إدارة الأجهزة المتصلة بالشبكة والتحكم بها");
+        a.deck.render(a.body, "dev");
         EditText search = a.field("بحث بالاسم أو IP أو MAC", "");
         TextView wait = a.card("جارٍ القراءة...", a.color(4), null);
         List<TextView> cards = new ArrayList<>();
@@ -33,13 +33,16 @@ final class Extras {
             JSONArray leases = all.getJSONArray("lease"), rules = all.getJSONArray("filter");
             List<String> blocked = new ArrayList<>();
             for (int i = 0; i < rules.length(); i++) blocked.add(rules.getJSONObject(i).optString("comment"));
-            wait.setText("العدد: " + leases.length());
+            int on = 0;
+            for (int i = 0; i < leases.length(); i++) if (leases.getJSONObject(i).optString("status").equals("bound")) on++;
+            wait.setText("إجمالي الأجهزة: " + leases.length() + "   •   🟢 متصل: " + on + "   •   ⚪ غير متصل: " + (leases.length() - on));
+            wait.setGravity(android.view.Gravity.CENTER);
             for (int i = 0; i < leases.length(); i++) {
                 JSONObject o = leases.getJSONObject(i);
                 String mac = o.optString("mac-address"), ip = o.optString("address");
                 String name = o.optString("comment", o.optString("host-name", "جهاز غير معروف"));
                 boolean isBlocked = blocked.contains("app-block-" + mac), online = o.optString("status").equals("bound");
-                TextView c = a.card((isBlocked ? "⛔ " : online ? "🟢 " : "⚪ ") + name + "\n" + ip + "  •  " + mac, a.color(3),
+                TextView c = a.card((isBlocked ? "⛔ " : online ? "🟢 " : "⚪ ") + (name.toLowerCase().contains("docker") ? "🐳 " : name.toUpperCase().contains("ASUSTOR") ? "🗄 " : "📱 ") + name + "\n" + ip + "  •  " + mac, a.color(3),
                     () -> device(o.optString(".id"), name, ip, mac));
                 cards.add(c);
                 if (!c.getText().toString().toLowerCase(java.util.Locale.ROOT).contains(search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT)))

@@ -79,6 +79,7 @@ public class MainActivity extends Activity {
     final Problems problems = new Problems(this);
     final Undo undo = new Undo(this);
     final Dash dash = new Dash(this);
+    final Deck deck = new Deck(this);
     /** البطاقات المحددة بالضغطة المطولة في الشاشة الحالية. */
     final java.util.Set<String> sel = new java.util.LinkedHashSet<>();
     private LinearLayout selBar;
@@ -271,7 +272,7 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 23) getWindow().getDecorView().setSystemUiVisibility(DARK[theme] ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        if (DARK[theme]) page.setBackgroundColor(color(0));
+        if (DARK[theme]) page.setBackground(new Deck.Backdrop());
         else page.setBackground(Ui.gradient(mix(color(0), 0xffffffff, 0.85f), color(0), 0));
         Ui.solid = !DARK[theme];
         ScrollView s = new ScrollView(this);

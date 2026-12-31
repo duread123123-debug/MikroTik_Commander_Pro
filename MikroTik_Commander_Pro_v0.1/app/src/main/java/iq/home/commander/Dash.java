@@ -12,7 +12,7 @@ import org.json.*;
 
 /** الرئيسية الجديدة بمؤشرات حية. */
 final class Dash {
-    private static final int BG = 0xff070b1a, CARD = 0xff121a33, EDGE = 0xff2b3a6b, DIM = 0xff9aa6c8,
+    private static final int CARD = 0xff121a33, EDGE = 0xff2b3a6b, DIM = 0xff9aa6c8,
         BLUE = 0xff29c5ff, PURPLE = 0xffa66bff, GREEN = 0xff34e58a, ORANGE = 0xffffa53b;
     private final MainActivity a;
     private TextView router, net, clients, speed, temp, uptime, nas;
@@ -23,7 +23,6 @@ final class Dash {
     void show() {
         a.screen("", "");
         a.body.removeAllViews();
-        ((View) a.body.getParent()).setBackgroundColor(BG);
         Runnable[] t = a.homeTargets();
 
         LinearLayout head = row();
@@ -55,14 +54,6 @@ final class Dash {
         up.addView(uptime);
         up.addView(new Live(a, Live.WAVE, PURPLE, ""), size(-1, 40));
 
-        a.body.addView(label("⚡ إجراءات سريعة", 17, Color.WHITE, Gravity.RIGHT));
-        LinearLayout quick = row();
-        tile(quick, "✅", "فحص الشبكة", t[6]);
-        tile(quick, "🛟", "الوضع الآمن", () -> a.open(a.safe::screen));
-        tile(quick, "🧯", "مشاكل", () -> a.open(a.problems::screen));
-        tile(quick, "↩️", "تراجع", a.undo::askLast);
-        tile(quick, "⏻", "إعادة تشغيل", () -> a.execute("/system reboot", false));
-
         LinearLayout box = card(column(), 0xff0f2b33);
         LinearLayout h = new LinearLayout(a);
         h.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -75,11 +66,7 @@ final class Dash {
         box.addView(nas);
         tap(box, () -> a.open(a.nas::screen));
 
-        item("📱 الأجهزة\nكل المتصلين بالشبكة", t[4]);
-        item("📈 الاستهلاك\nاستهلاك الأجهزة والبيانات", t[14]);
-        item("🧰 أدوات إضافية\nجدولة واستهلاك واسترجاع", t[18]);
-        item("🛡 الوصول من الخارج\nWireGuard", t[15]);
-        item("🔲 كل الأقسام\nباقي الأدوات", () -> a.open(a::sections));
+        a.deck.render(a.body, "home");
         poll(a.gen, 0);
     }
 
@@ -184,10 +171,10 @@ final class Dash {
     private <T extends View> T tap(T v, Runnable r) { v.setOnClickListener(x -> r.run()); return v; }
     private LinearLayout.LayoutParams weight(int w) { return new LinearLayout.LayoutParams(0, -2, w); }
     private LinearLayout.LayoutParams size(int w, int h) { return new LinearLayout.LayoutParams(w < 0 ? w : a.dp(w), a.dp(h)); }
-    private LinearLayout column() { LinearLayout l = new LinearLayout(a); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private LinearLayout column() { LinearLayout l = new Deck.Glow(a); l.setOrientation(LinearLayout.VERTICAL); return l; }
 
     private LinearLayout row() {
-        LinearLayout l = new LinearLayout(a);
+        LinearLayout l = new Deck.Glow(a);
         l.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         l.setGravity(Gravity.CENTER_VERTICAL);
         a.body.addView(l);
@@ -195,6 +182,7 @@ final class Dash {
     }
 
     private void paint(View v, int color) {
+        ((Deck.Glow) v).glow = true;
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{color, CARD});
         d.setCornerRadius(a.dp(20));
         d.setStroke(a.dp(1), EDGE);
@@ -224,12 +212,6 @@ final class Dash {
         p.setMargins(a.dp(3), a.dp(4), a.dp(3), a.dp(4));
         row.addView(tap(box, run), p);
         return value;
-    }
-
-    private void item(String s, Runnable run) {
-        LinearLayout l = column();
-        l.addView(label(s, 15, Color.WHITE, Gravity.RIGHT));
-        tap(card(l, CARD), run);
     }
 
     /** رسوم متحركة: حلقة، موجة، نقطة نابضة، راوتر. */
