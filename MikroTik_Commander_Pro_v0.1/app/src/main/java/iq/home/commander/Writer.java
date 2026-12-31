@@ -64,9 +64,8 @@ final class Writer {
         a.button("📝 حط المثال بخانة الأمر (بعدها بدّل القيم)", a.color(4), () -> {
             String k = lastKey();
             String[] p = arg(k);
-            String t = cmd.getText().toString();
-            if (p != null && t.endsWith("=")) cmd.append(p[2]);
-            else a.message("مثال", "اضغط أولاً على خيار من القائمة جوه حتى ينكتب ويا =");
+            if (p != null && cmd.getText().toString().endsWith("=")) cmd.append(p[2]);
+            else cmd.setText(Verbs.example(path, verb));
         });
         a.button("📡 شنو القيم المسموحة؟ (من الراوتر)", a.color(2), this::ask);
         a.text("↩️ كيف أتراجع", 17, a.color(3));
@@ -96,13 +95,14 @@ final class Writer {
     }
 
     private void update() {
-        String k = lastKey(), where = Forms.guide(path);
-        String[] p = arg(k);
-        about.setText(k.isEmpty() ? (where.isEmpty() ? "اضغط على أي خيار جوه، ويطلع هنا شرحه ومثاله." : where)
-            : k + ": " + (p == null ? "ما عندي شرح مؤكد لهذا الخيار. إذا ما تعرفه لا تضيفه، مو ضروري." : p[1]));
-        String base = "/" + path.replace('/', ' ') + " " + verb;
+        String k = lastKey();
+        String[] p = arg(k), v = Verbs.of(verb);
+        String what = v == null ? "ما عندي شرح مؤكد لهذا الأمر. لا تنفذه إذا ما تعرفه."
+            : "إذا نفذته: " + v[1] + "\nفائدته: " + v[2];
+        about.setText(k.isEmpty() ? what : what + "\n\nالخيار " + k + ": " + (p == null ? "ما عندي شرح مؤكد له." : p[1]));
         example.setText(p != null ? "بعد = اكتب مثلاً:\n" + k + "=" + p[2]
-            : k.isEmpty() ? (verb.equals("add") ? Forms.example(path) : base) : "اضغط «القيم المسموحة» حتى الراوتر يگلك.");
+            : v != null && v[3].equals("!") ? "هذا الأمر ما يشتغل من التطبيق."
+            : "أمر كامل جاهز:\n" + Verbs.example(path, verb));
         undoScript = null;
         String menu = "/" + path.replace('/', ' ');
         if (verb.equals("print") || verb.equals("export")) undo.setText("هذا عرض فقط، ما يغير شي.");

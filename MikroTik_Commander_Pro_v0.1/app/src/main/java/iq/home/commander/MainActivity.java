@@ -299,6 +299,7 @@ public class MainActivity extends Activity {
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
         if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
         LinearLayout here = body;
+        if (title.contains("شبكتي")) button("⭐ أوامر سهلة بشرحها", color(2), () -> open(() -> Easy.show(this)));
         String about = Screens.guide(title);
         if (!about.isEmpty() && !title.startsWith("❓") && !title.startsWith("📘") && !title.startsWith("💡") && !title.startsWith("/")) card(about, color(3), null);
         if (!title.startsWith("❓")) button("❓ اشرحلي هاي الشاشة", color(4), () -> help.explain(title, here));
