@@ -301,7 +301,6 @@ public class MainActivity extends Activity {
         if (!subtitle.isEmpty()) text(subtitle, 13, color(4));
         LinearLayout here = body;
         cards.screen = title;
-        button("📐 ترتيب وحجم البطاقات", color(4), () -> cards.menu(here));
         if (title.contains("شبكتي")) button("📐 ↺ إرجاع كل البطاقات لمكانها", color(4), cards::resetAll);
         if (title.contains("شبكتي")) button("⭐ أوامر سهلة بشرحها", color(2), () -> open(() -> Easy.show(this)));
         String about = Screens.guide(title);
@@ -776,7 +775,7 @@ public class MainActivity extends Activity {
         card("🔎 ابحث عن أي أداة أو أمر\nمثلاً: تنبيه، حجب، بطء", color(3), () -> open(this::search));
         card("🤖 المساعد الذكي\nاسأله: شلون أسوي...؟ وينطيك الخطوات", color(2), () -> open(guide::screen));
         TextView fresh = card("", WARN, null);
-        fresh.setVisibility(View.GONE);
+        fresh.setText("✅ ماكو أجهزة جديدة على الشبكة");
         TextView status = card("🛜 جارٍ قراءة حالة الراوتر...\n" + api.host, color(3), this::refresh);
         arrange.extra("حالة الراوتر", Style.key("🛜 جارٍ قراءة حالة الراوتر..."), status, 4, 2);
         boolean dark = DARK[theme];
@@ -824,6 +823,15 @@ public class MainActivity extends Activity {
             Ui.decorate(uptime, "🕒 مدة التشغيل: " + o.optString("uptime"), color(3), color(4), dp(32), false);
             liveGauges(gen, cpuGauge, memGauge, uptime);
         });
+        // كل البطاقات العلوية تدخل لوحة الرئيسية حتى تتحرك ويتغير حجمها
+        for (int i = body.getChildCount() - 1; i >= 0; i--) {
+            View v = body.getChildAt(i);
+            if (!(v instanceof TextView)) continue;
+            String t = ((TextView) v).getText().toString();
+            if (t.equals("شبكتي") || t.isEmpty()) continue;
+            String k = v == fresh ? "c:fresh" : "c:" + t.split("\n")[0];
+            arrange.extraFirst(k, k, v, 4, v == fresh || !v.hasOnClickListeners() ? 3 : 2);
+        }
         arrange.show(homeLabels(), homeTargets());
         widgets.start();
     }

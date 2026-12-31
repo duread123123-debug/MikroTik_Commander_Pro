@@ -1,6 +1,7 @@
 package iq.home.commander;
 
 import android.content.SharedPreferences;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -18,11 +19,12 @@ final class Cards {
     private int get(String k, int d) { return a.prefs.getInt(k, d); }
 
     void apply(TextView t) {
-        if (home() || key(t).startsWith("📐")) return;
+        if (home()) return;
         String at = screen;
         t.post(() -> {
             if (!at.equals(screen) || !(t.getParent() instanceof LinearLayout)) return;
             size(t);
+            if (((LinearLayout) t.getParent()).getOrientation() == LinearLayout.VERTICAL && t.hasOnClickListeners()) drag(t);
             order((LinearLayout) t.getParent());
         });
     }
@@ -55,41 +57,69 @@ final class Cards {
         for (int i = 0; i < sorted.size(); i++) p.addView(sorted.get(i), (int) slots.get(i));
     }
 
-    private static void find(View v, List<TextView> out) {
-        if (v instanceof TextView && v.hasOnClickListeners() && !key(v).startsWith("📐")) out.add((TextView) v);
-        else if (v instanceof ViewGroup)
-            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) find(((ViewGroup) v).getChildAt(i), out);
+    /** ضغطة مطولة ثم سحب ينقل. من الزاوية اليسرى السفلى يغير الحجم. */
+    private void drag(TextView t) {
+        float[] d = new float[4];
+        boolean[] on = new boolean[2];
+        Runnable hold = () -> {
+            on[0] = true;
+            t.getParent().requestDisallowInterceptTouchEvent(true);
+            t.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            t.setAlpha(0.7f);
+        };
+        t.setOnTouchListener((v, e) -> {
+            float dx = e.getRawX() - d[0], dy = e.getRawY() - d[1];
+            int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                d[0] = e.getRawX();
+                d[1] = e.getRawY();
+                d[2] = t.getWidth();
+                d[3] = t.getHeight();
+                on[0] = false;
+                on[1] = e.getX() < a.dp(60) && e.getY() > t.getHeight() - a.dp(50);
+                t.postDelayed(hold, 300);
+            } else if (act == MotionEvent.ACTION_MOVE) {
+                if (!on[0]) {
+                    if (Math.hypot(dx, dy) > a.dp(10)) t.removeCallbacks(hold);
+                } else if (on[1]) {
+                    t.setMinHeight(Math.max(a.dp(44), (int) (d[3] + dy)));
+                    t.getLayoutParams().width = Math.max(a.dp(160), Math.min(((View) t.getParent()).getWidth(), (int) (d[2] - dx)));
+                    t.requestLayout();
+                } else t.setTranslationY(dy);
+            } else {
+                t.removeCallbacks(hold);
+                if (on[0]) drop(t, on[1]);
+                else if (act == MotionEvent.ACTION_UP && Math.hypot(dx, dy) <= a.dp(10)) t.performClick();
+            }
+            return true;
+        });
     }
 
-    void menu(View page) {
-        if (home()) {
-            a.message("الرئيسية", "اضغط ضغطة مطولة على البطاقة حتى تتحدد، اسحبها حتى تنقلها، واسحب زاويتها حتى تغير حجمها. للرجوع استعمل «إرجاع كل البطاقات».");
-            return;
+    private void drop(TextView t, boolean resize) {
+        LinearLayout p = (LinearLayout) t.getParent();
+        SharedPreferences.Editor e = a.prefs.edit();
+        t.setAlpha(1f);
+        if (resize) {
+            String id = screen + "|" + key(t);
+            e.putInt("cl:h:" + id, Math.max(60, t.getHeight() * 100 / a.dp(72)));
+            if (p.getWidth() > 0) e.putInt("cl:w:" + id, Math.max(40, t.getWidth() * 100 / p.getWidth()));
+        } else {
+            float mid = t.getTop() + t.getTranslationY() + t.getHeight() / 2f;
+            t.setTranslationY(0);
+            List<View> l = new ArrayList<>();
+            for (int i = 0; i < p.getChildCount(); i++) {
+                View v = p.getChildAt(i);
+                if (v != t && v instanceof TextView && v.hasOnClickListeners()) l.add(v);
+            }
+            int at = 0;
+            while (at < l.size() && l.get(at).getTop() + l.get(at).getHeight() / 2f < mid) at++;
+            l.add(at, t);
+            StringBuilder s = new StringBuilder();
+            for (View v : l) s.append(key(v)).append('\n');
+            e.putString("cl:o:" + screen, s.toString());
         }
-        List<TextView> list = new ArrayList<>();
-        find(page, list);
-        String[] names = new String[list.size()];
-        for (int i = 0; i < names.length; i++) names[i] = key(list.get(i));
-        new Sheet(a).setTitle("اختر البطاقة").setItems(names, (d, w) -> edit(names, w)).show();
-    }
-
-    private void edit(String[] names, int at) {
-        String id = screen + "|" + names[at];
-        String[] actions = {"⬆️ انقلها لفوق", "⬇️ انقلها لجوه", "➕ أطول", "➖ أقصر", "↔️ أعرض", "↔️ أضيق", "↺ رجّع هاي البطاقة"};
-        new Sheet(a).setTitle(names[at]).setItems(actions, (d, w) -> {
-            SharedPreferences.Editor e = a.prefs.edit();
-            if (w < 2) {
-                int to = at + (w == 0 ? -1 : 1);
-                if (to < 0 || to >= names.length) return;
-                List<String> l = new ArrayList<>(Arrays.asList(names));
-                Collections.swap(l, at, to);
-                e.putString("cl:o:" + screen, String.join("\n", l));
-            } else if (w < 4) e.putInt("cl:h:" + id, Math.max(60, Math.min(300, get("cl:h:" + id, get("cl:hall", 100)) + (w == 2 ? 30 : -30))));
-            else if (w < 6) e.putInt("cl:w:" + id, Math.max(50, Math.min(100, get("cl:w:" + id, 100) + (w == 4 ? 10 : -10))));
-            else e.remove("cl:h:" + id).remove("cl:w:" + id);
-            e.apply();
-            a.refresh();
-        }).show();
+        e.apply();
+        order(p);
     }
 
     /** يرجع كل البطاقات بكل الشاشات، ومنها الرئيسية. */

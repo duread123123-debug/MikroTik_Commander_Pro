@@ -73,6 +73,11 @@ final class Arrange {
         extras.add(it);
     }
 
+    void extraFirst(String key, String mark, View v, int w, int h) {
+        extra(key, mark, v, w, h);
+        extras.add(0, extras.remove(extras.size() - 1));
+    }
+
     private List<Item> load() {
         List<Item> items = new ArrayList<>(), top = new ArrayList<>(), fresh = new ArrayList<>(), all = new ArrayList<>(extras);
         String saved = a.prefs.getString(store(), null);
@@ -254,6 +259,7 @@ final class Arrange {
         private int mode, startScroll; // 0 لا شيء، 1 نقل، 2 تغيير حجم
         private boolean left, top, moved, cancelled, fresh, held;
         private int[][] from = new int[0][];
+        private int lastCols, lastRows;
         private Runnable press, longer;
 
         Board(Context c, List<Item> items) {
@@ -371,6 +377,7 @@ final class Arrange {
             mode = (left || x > v.getWidth() - cx) && (top || y > v.getHeight() - cy) ? 2 : 1;
             ViewParent p = getParent();
             if (p != null) p.requestDisallowInterceptTouchEvent(true);
+            lastCols = lastRows = 0;
             requestLayout();
         }
 
@@ -445,16 +452,25 @@ final class Arrange {
                     }
                     int cols = Math.round(dx / cell()), rows = Math.round(dy / unit);
                     if (mode == 1) {
-                        // المجموعة تتحرك كقطعة واحدة ولا يخرج أي عنصر منها عن اللوحة
+                        // البطاقة تتبع الإصبع بسلاسة، وتستقر على الشبكة عند الرفع
                         for (int[] f : from) {
                             cols = Math.max(-f[0], Math.min(COLS - f[2] - f[0], cols));
                             rows = Math.max(-f[1], rows);
                         }
-                        for (int n = 0; n < from.length; n++) {
-                            group.get(n).x = from[n][0] + cols;
-                            group.get(n).y = from[n][1] + rows;
+                        lastCols = cols;
+                        lastRows = rows;
+                        for (Item g : group) {
+                            g.view.setTranslationX(dx);
+                            g.view.setTranslationY(dy);
                         }
-                    } else for (int n = 0; n < from.length; n++) {
+                        invalidate();
+                        return true;
+                    }
+                    // تغيير الحجم: نعيد الرسم فقط إذا تغير عدد المربعات
+                    if (cols == lastCols && rows == lastRows) return true;
+                    lastCols = cols;
+                    lastRows = rows;
+                    for (int n = 0; n < from.length; n++) {
                         Item g = group.get(n);
                         int ox = from[n][0], oy = from[n][1], ow = from[n][2], oh = from[n][3];
                         if (left) {
@@ -476,6 +492,15 @@ final class Arrange {
                 case MotionEvent.ACTION_UP:
                     v.removeCallbacks(press);
                     v.removeCallbacks(longer);
+                    if (mode == 1) for (int n = 0; n < from.length; n++) {
+                        Item g = group.get(n);
+                        g.view.setTranslationX(0);
+                        g.view.setTranslationY(0);
+                        if (moved && !cancelled) {
+                            g.x = from[n][0] + lastCols;
+                            g.y = from[n][1] + lastRows;
+                        }
+                    }
                     boolean changed = mode != 0 && changed();
                     if (held) {
                         // فُتح مربع التمييز، فلا نقل ولا إلغاء تحديد
@@ -500,15 +525,10 @@ final class Arrange {
 
         private void ask() {
             settle(items, group);
+            commit("مكان وحجم البطاقات", items);
+            selected.clear();
+            a.selChanged();
             requestLayout();
-            Item one = group.get(0);
-            String what = group.size() == 1 ? "«" + one.key + "»: المكان والحجم الجديد (" + one.w + "×" + one.h + ")"
-                : "المكان والحجم الجديد لـ " + group.size() + " عناصر";
-            new Sheet(a).setTitle("تأكيد التغيير").setMessage(what + ". تثبته؟\nتقدر ترجعه بعدين من «تراجع».")
-                .setPositiveButton("طبّق", (d, w) -> { commit(what, items); a.refresh(); })
-                .setNegativeButton("إلغاء", (d, w) -> a.refresh())
-                .setOnCancelListener(d -> a.refresh())
-                .show();
         }
     }
 }
