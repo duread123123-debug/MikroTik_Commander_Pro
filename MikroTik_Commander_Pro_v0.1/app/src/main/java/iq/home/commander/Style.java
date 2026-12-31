@@ -146,66 +146,90 @@ final class Style {
     }
 
     // ───── شاشة المظهر ─────
+    private static int demo = 60;
+
+    private void gaugeMotion() {
+        Gauge g = new Gauge(a, "تجربة", "Preview", indicator(a.color(2)), a.color(3), a.color(4));
+        a.body.addView(g, new LinearLayout.LayoutParams(-1, -2));
+        g.set(demo);
+        slider("جرّب المؤشر", "%", 0, 100, demo, v -> demo = v, v -> { demo = v; g.set(v); });
+        String[][] options = {{"ga:glow", "توهج تفاعلي"}, {"ga:pulse", "نبض"}, {"ga:dots", "جزيئات تمشي"},
+            {"ga:smooth", "انتقال ناعم"}, {"ga:load", "لون حسب الحمل"}};
+        for (String[] o : options) {
+            boolean on = a.prefs.contains(o[0]) && a.pref(o[0]) == 1;
+            a.button((on ? "✅ " : "⬜ ") + o[1], a.color(4), () -> { put(o[0], on ? 0 : 1); a.refresh(); });
+        }
+        slider("سرعة الحركة", "%", 0, 100, a.prefs.contains("ga:speed") ? a.pref("ga:speed") : 50, v -> put("ga:speed", v), null);
+        slider("قوة التوهج", "%", 0, 100, a.prefs.contains("ga:power") ? a.pref("ga:power") : 50, v -> put("ga:power", v), null);
+    }
+
+    private String openSection = "";
+
+    /** قائمة منسدلة: قسم واحد مفتوح بكل مرة. */
+    private boolean section(String name) {
+        boolean open = name.equals(openSection);
+        a.button(name + (open ? "  ▴" : "  ▾"), a.color(3), () -> { openSection = open ? "" : name; a.refresh(); });
+        return open;
+    }
+
     void screen() {
         a.screen("🎨 المظهر", "كل تغيير يظهر مباشرة");
         TextView sample = a.card("👁 معاينة\nهكذا يظهر الخط والإطار", a.color(3), null);
-        a.button(MainActivity.DARK[a.theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", a.color(2), a::toggleTheme);
-        a.button("🎭 الثيم: " + MainActivity.THEME_NAMES[a.theme], a.color(4), a::themes);
-
-        a.text("تدرج الوضعين (أقل أغمق، أكثر أفتح)", 18, a.color(3));
-        slider("تدرج الوضع الفاتح", "%", 0, 100, shadePercent("sh0"), v -> put("sh0", v), null);
-        slider("تدرج الوضع الداكن", "%", 0, 100, shadePercent("sh1"), v -> put("sh1", v), null);
-
-        a.text("المؤشر والنسبة (للعدادات والمؤشرات)", 18, a.color(3));
-        a.button("🎚 لون المؤشر", a.color(4), () -> pick("لون المؤشر", indicator(a.color(2)), c -> { put("ic", c); a.refresh(); }));
-        a.button("💯 لون النسبة المئوية", a.color(4), () -> pick("لون النسبة المئوية", percentColor(a.color(3)), c -> { put("pc", c); a.refresh(); }));
-
-        a.text("الخط", 18, a.color(3));
-        slider("حجم الخط", "%", 70, 150, fontPercent(), v -> put("fs", v),
-            v -> sample.setTextSize(14 * v / 100f));
-        String fontKey = MainActivity.DARK[a.theme] ? "fc1" : "fc0";
-        a.button("🖍 لون الخط (للوضع " + (MainActivity.DARK[a.theme] ? "الداكن" : "الفاتح") + ")", a.color(4),
-            () -> pick("لون الخط", a.color(3), c -> { put(fontKey, c); a.refresh(); }));
-
-        a.text("إطار الأزرار", 18, a.color(3));
-        a.button("✨ نوع الإطار: " + MODES[mode()], a.color(4), () ->
-            new Sheet(a).setTitle("نوع الإطار").setItems(MODES, (d, w) -> { setMode(w); a.refresh(); }).show());
-        a.button("🎨 لون الإطار", a.color(4), () -> pick("لون الإطار", borderColor(), c -> {
-            put("bc", c);
-            if (mode() == 0 || mode() == 3) setMode(1);
-            a.refresh();
-        }));
-        slider("سمك الإطار", "", 1, 6, borderWidth(), v -> put("bw", v), null);
-        a.button(mode() == 0 ? "▶️ تشغيل الإطار" : "⏹ إيقاف الإطار", a.color(2), () -> {
-            setMode(mode() == 0 ? Math.max(1, a.pref("bm-last")) : 0);
-            a.refresh();
-        });
-
-        a.text("إطار عرض النتائج", 18, a.color(3));
-        slider("سمك إطار النتائج (0 = مخفي)", "%", 0, 100, a.prefs.contains("rw") ? a.pref("rw") : 30, v -> put("rw", v), null);
-        a.button("🎨 لون إطار النتائج", a.color(4), () -> pick("لون إطار النتائج",
-            a.prefs.contains("rc") ? a.pref("rc") : 0xff3b82f6, c -> { put("rc", c); a.refresh(); }));
-        a.button("👁 معاينة الإطار", a.color(2), () -> a.message("النتيجة", "هيج يصير شكل مربع النتيجة."));
-
-        a.text("البطاقات", 18, a.color(3));
-        slider("طول كل البطاقات", "%", 60, 250, a.prefs.getInt("cl:hall", 100), v -> a.prefs.edit().putInt("cl:hall", v).apply(), null);
-        a.button("↺ إرجاع كل البطاقات لمكانها وحجمها", a.color(4), a.cards::resetAll);
-
-        a.text("المؤشرات", 18, a.color(3));
-        slider("سمك كل المؤشرات والرسوم", "%", 40, 250, a.pref("gw") <= 0 ? 100 : a.pref("gw"), v -> put("gw", v), null);
-
-        a.text("التمييز", 18, a.color(3));
-        a.card("ضغطة مطولة على أي بطاقة تحددها، وتقدر تحدد أكثر من واحدة. استمر بالضغط أطول، أو اضغط «تمييز المحدد» بالأعلى، ليفتح مربع التمييز لكل المحدد.", a.color(4), null);
-        a.button("👑 تمييز أزرار الرئيسية", a.color(4), () -> {
-            String[] labels = a.homeLabels(), names = new String[labels.length];
-            for (int i = 0; i < names.length; i++) names[i] = key(labels[i]);
-            new Sheet(a).setTitle("اختر الزر").setItems(names, (d, w) -> mark(names[w])).show();
-        });
-        a.button("🧹 مسح كل التمييز", a.color(4), () -> a.arrange.confirm("تنمسح كل الألوان والعلامات المميزة.", () -> {
-            android.content.SharedPreferences.Editor e = a.prefs.edit();
-            for (String k : a.prefs.getAll().keySet()) if (k.startsWith("mk:")) e.remove(k);
-            e.apply();
-        }));
+        if (section("🔤 الخط")) {
+            slider("حجم الخط", "%", 70, 150, fontPercent(), v -> put("fs", v),
+                v -> sample.setTextSize(14 * v / 100f));
+            String fontKey = MainActivity.DARK[a.theme] ? "fc1" : "fc0";
+            a.button("🖍 لون الخط (للوضع " + (MainActivity.DARK[a.theme] ? "الداكن" : "الفاتح") + ")", a.color(4),
+                () -> pick("لون الخط", a.color(3), c -> { put(fontKey, c); a.refresh(); }));
+        }
+        if (section("🖼 الإطار")) {
+            a.button("🎞 الإطار الحي للبطاقات", a.color(2), () -> a.open(() -> LiveFrame.screen(a)));
+            a.button("✨ نوع الإطار: " + MODES[mode()], a.color(4), () ->
+                new Sheet(a).setTitle("نوع الإطار").setItems(MODES, (d, w) -> { setMode(w); a.refresh(); }).show());
+            a.button("🎨 لون الإطار", a.color(4), () -> pick("لون الإطار", borderColor(), c -> {
+                put("bc", c);
+                if (mode() == 0 || mode() == 3) setMode(1);
+                a.refresh();
+            }));
+            slider("سمك الإطار", "", 1, 6, borderWidth(), v -> put("bw", v), null);
+            a.button(mode() == 0 ? "▶️ تشغيل الإطار" : "⏹ إيقاف الإطار", a.color(2), () -> {
+                setMode(mode() == 0 ? Math.max(1, a.pref("bm-last")) : 0);
+                a.refresh();
+            });
+            slider("سمك إطار النتائج (0 = مخفي)", "%", 0, 100, a.prefs.contains("rw") ? a.pref("rw") : 30, v -> put("rw", v), null);
+            a.button("🎨 لون إطار النتائج", a.color(4), () -> pick("لون إطار النتائج",
+                a.prefs.contains("rc") ? a.pref("rc") : 0xff3b82f6, c -> { put("rc", c); a.refresh(); }));
+            a.button("👁 معاينة الإطار", a.color(2), () -> a.message("النتيجة", "هيج يصير شكل مربع النتيجة."));
+        }
+        if (section("🎨 الألوان والثيم")) {
+            a.button(MainActivity.DARK[a.theme] ? "☀️ الوضع الفاتح" : "🌙 الوضع الداكن", a.color(2), a::toggleTheme);
+            a.button("🎭 الثيم: " + MainActivity.THEME_NAMES[a.theme], a.color(4), a::themes);
+            slider("تدرج الوضع الفاتح", "%", 0, 100, shadePercent("sh0"), v -> put("sh0", v), null);
+            slider("تدرج الوضع الداكن", "%", 0, 100, shadePercent("sh1"), v -> put("sh1", v), null);
+        }
+        if (section("📊 المؤشرات")) {
+            a.button("🎚 لون المؤشر", a.color(4), () -> pick("لون المؤشر", indicator(a.color(2)), c -> { put("ic", c); a.refresh(); }));
+            a.button("💯 لون النسبة المئوية", a.color(4), () -> pick("لون النسبة المئوية", percentColor(a.color(3)), c -> { put("pc", c); a.refresh(); }));
+            gaugeMotion();
+            slider("سمك كل المؤشرات والرسوم", "%", 40, 250, a.pref("gw") <= 0 ? 100 : a.pref("gw"), v -> put("gw", v), null);
+        }
+        if (section("🧩 البطاقات")) {
+            slider("طول كل البطاقات", "%", 60, 250, a.prefs.getInt("cl:hall", 100), v -> a.prefs.edit().putInt("cl:hall", v).apply(), null);
+            a.button("↺ إرجاع كل البطاقات لمكانها وحجمها", a.color(4), a.cards::resetAll);
+        }
+        if (section("👑 التمييز")) {
+            a.card("ضغطة مطولة على أي بطاقة تحددها، وتقدر تحدد أكثر من واحدة. استمر بالضغط أطول، أو اضغط «تمييز المحدد» بالأعلى، ليفتح مربع التمييز لكل المحدد.", a.color(4), null);
+            a.button("👑 تمييز أزرار الرئيسية", a.color(4), () -> {
+                String[] labels = a.homeLabels(), names = new String[labels.length];
+                for (int i = 0; i < names.length; i++) names[i] = key(labels[i]);
+                new Sheet(a).setTitle("اختر الزر").setItems(names, (d, w) -> mark(names[w])).show();
+            });
+            a.button("🧹 مسح كل التمييز", a.color(4), () -> a.arrange.confirm("تنمسح كل الألوان والعلامات المميزة.", () -> {
+                android.content.SharedPreferences.Editor e = a.prefs.edit();
+                for (String k : a.prefs.getAll().keySet()) if (k.startsWith("mk:")) e.remove(k);
+                e.apply();
+            }));
+        }
         a.button("↺ إرجاع المظهر الأصلي", a.color(4), () -> a.arrange.confirm("يرجع حجم الخط ولونه والإطار وتدرج الوضعين للأصل. الثيم والتمييز يبقون.", () ->
             a.prefs.edit().remove("fs").remove("zoom").remove("fc0").remove("fc1").remove("bm").remove("bc").remove("bw").remove("sh0").remove("sh1").remove("ic").remove("pc").apply()));
     }

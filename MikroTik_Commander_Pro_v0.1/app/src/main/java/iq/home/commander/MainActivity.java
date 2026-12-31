@@ -294,9 +294,9 @@ public class MainActivity extends Activity {
             page.addView(arrow, new LinearLayout.LayoutParams(-1, -2));
         }
         selectionBar(page);
-        undo.attach(page);
         if (logged) nav.attach(page, s);
         else page.addView(s, new LinearLayout.LayoutParams(-1, 0, 1));
+        undo.attach(page);
         setContentView(page);
         TextView head = text(title.replace("◈ ", ""), 24, color(3));
         head.setTypeface(android.graphics.Typeface.create("sans-serif-medium", 1));
@@ -492,6 +492,7 @@ public class MainActivity extends Activity {
         if (alert) Ui.decorate(t, s, col == WARN ? 0xffb45309 : 0xffc62828, color(4), dp(40), click != null);
         android.graphics.drawable.Drawable back = look.box(fill, Style.key(s), dp(22), alert ? col : 0);
         t.setBackground(click != null ? Ui.ripple(back) : back);
+        LiveFrame.attach(this, t);
         int pad = dp(14) + look.spread();
         t.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
@@ -553,11 +554,13 @@ public class MainActivity extends Activity {
         return e;
     }
 
-    void message(String title, String m) {
+    void message(String title, String m) { message(title, m, title.equals("النتيجة")); }
+
+    void message(String title, String m, boolean framed) {
         if (isFinishing()) return;
         android.app.AlertDialog box = new Sheet(this).setTitle(title).setMessage(m).setPositiveButton("تم", null)
             .setNeutralButton("نسخ", (d, w) -> copy(m)).show();
-        if (title.equals("النتيجة")) frameResult(box);
+        if (framed) frameResult(box);
     }
 
     /** إطار عرض النتائج: السمك نسبة من 0 إلى 100، واللون يختاره المستخدم من المظهر. */
@@ -713,6 +716,7 @@ public class MainActivity extends Activity {
         String name = "app-backup-" + slot;
         request("POST", "system/backup/save", "{\"name\":\"" + name + "\"}", x -> {
             backedUp = true;
+            Backup.toPhone(this, name);
             prefs.edit().putString(key, String.valueOf(slot)).apply();
             tracked(what, method, path, json, done);
         });
@@ -782,9 +786,24 @@ public class MainActivity extends Activity {
         }).show();
     }
 
+    private boolean homeShown;
+
+    @Override
+    protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (homeShown && intent.hasExtra("block")) open(this::home);
+    }
+
     void home() {
         screen("شبكتي", "");
         arrange.reset();
+        homeShown = true;
+        String blockMac = getIntent().getStringExtra("block");
+        if (blockMac != null) {
+            getIntent().removeExtra("block");
+            if (blockMac.matches("[0-9A-Fa-f:]{17}")) execute(blockScript(blockMac), false);
+        }
         card("🔎 ابحث عن أي أداة أو أمر\nمثلاً: تنبيه، حجب، بطء", color(3), () -> open(this::search));
         card("🤖 المساعد الذكي\nاسأله: شلون أسوي...؟ وينطيك الخطوات", color(2), () -> open(guide::screen));
         TextView fresh = card("", WARN, null);
