@@ -10,6 +10,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack sources
+        run: |
+          rm -rf MikroTik_Commander_Pro_v0.1
+          unzip -q Commander-2.16.0.zip -x '.github/*'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,8 +32,4 @@ jobs:
           KEYSTORE_FILE: ${{ runner.temp }}/app.p12
         run: gradle --no-daemon assembleDebug
         working-directory: MikroTik_Commander_Pro_v0.1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: MikroTik-Commander-Pro-debug
-          path: MikroTik_Commander_Pro_v0.1/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
+      - uses
