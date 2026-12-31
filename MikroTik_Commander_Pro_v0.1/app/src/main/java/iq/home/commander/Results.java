@@ -23,6 +23,8 @@ final class Results {
         if (out.contains("Flags:")) b.append("• Flags: الحروف يم كل سطر. X مطفي، R شغال، D انضاف وحده.\n");
         if (out.trim().isEmpty()) return "✅ انتهى بنجاح وماكو شي ينعرض.";
         String body = Easy.read(out);
-        return b.length() == 0 ? body : "📖 شرح النتيجة:\n" + b + "\n" + body;
+        String top = Summary.of(out);
+        if (b.length() > 0) top += (top.isEmpty() ? "" : "\n") + "📖 شرح الكلمات:\n" + b;
+        return top.isEmpty() ? body : top + "\n— النتيجة الأصلية —\n" + body;
     }
 }
