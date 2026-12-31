@@ -652,7 +652,7 @@ public class MainActivity extends Activity {
             String json = new JSONObject().put("script", script).put("as-string", "true").toString();
             Done show = r -> {
                 String out = r.startsWith("{") ? new JSONObject(r).optString("ret") : r;
-                message("النتيجة", out.trim().isEmpty() ? "تم ✅" : out);
+                message("النتيجة", out.trim().isEmpty() ? "تم ✅" : Easy.read(out));
             };
             if (readOnly) request("POST", "execute", json, show);
             else backedRequest(why(script), "POST", "execute", json, show);
