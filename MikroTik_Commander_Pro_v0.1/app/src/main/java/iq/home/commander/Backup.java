@@ -21,7 +21,7 @@ final class Backup {
 
     /** لا تُنقل: كلمات المرور المشفرة (مفتاحها يُمسح مع التطبيق)، القفل، وبصمات الثقة. */
     private static boolean skip(String key) {
-        return key.startsWith("v:") || key.equals("lock") || key.startsWith("pin:") || key.startsWith("rkey:") || key.startsWith("nas-key:") || key.equals("nas-secret");
+        return key.startsWith("v:") || key.startsWith("ai:key:") || key.equals("lock") || key.startsWith("pin:") || key.startsWith("rkey:") || key.startsWith("nas-key:") || key.equals("nas-secret");
     }
 
     void card() {
@@ -72,6 +72,9 @@ final class Backup {
             if (skip(k)) continue;
             Object v = prefs.opt(k);
             if (v instanceof String) ed.putString(k, (String) v);
+            else if (v instanceof Boolean) ed.putBoolean(k, (Boolean) v);
+            else if (v instanceof Integer) ed.putInt(k, (Integer) v);
+            else if (v instanceof Long) ed.putLong(k, (Long) v);
             else if (v instanceof JSONArray) {
                 Set<String> set = new HashSet<>();
                 for (int i = 0; i < ((JSONArray) v).length(); i++) set.add(((JSONArray) v).optString(i));

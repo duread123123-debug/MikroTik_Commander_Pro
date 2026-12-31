@@ -78,6 +78,7 @@ public class MainActivity extends Activity {
     final Backup backup = new Backup(this);
     final Problems problems = new Problems(this);
     final Undo undo = new Undo(this);
+    final Dash dash = new Dash(this);
     /** البطاقات المحددة بالضغطة المطولة في الشاشة الحالية. */
     final java.util.Set<String> sel = new java.util.LinkedHashSet<>();
     private LinearLayout selBar;
@@ -444,7 +445,7 @@ public class MainActivity extends Activity {
         card("🎨 المظهر\nالثيمات والخط والإطار والتمييز", color(3), () -> open(look::screen));
         card("🧭 القائمة السفلية\nالإطار والألوان والمكان والترتيب", color(3), () -> open(nav::screen));
         text("الرئيسية والمؤشرات", 17, color(2));
-        card("🧲 تخصيص الرئيسية\nحدد بضغطة مطولة ثم انقل وكبّر وصغّر وأخفِ", color(3), () -> open(this::home));
+        card("🧲 تخصيص الرئيسية\nحدد بضغطة مطولة ثم انقل وكبّر وصغّر وأخفِ", color(3), () -> open(this::classicHome));
         card("🔲 ترتيب الرئيسية\nقائمة أو مربعات", color(3), () -> choose("ترتيب الرئيسية", "layout", "مربعات", "قائمة"));
         card("⏱ شكل المعالج والذاكرة\nدائري أو شريط أو عداد بإبرة", color(3), () -> choose("شكل العرض", "gauge", "دائري", "شريط", "عداد بإبرة"));
         text("الراوتر", 17, color(2));
@@ -781,7 +782,10 @@ public class MainActivity extends Activity {
         }).show();
     }
 
-    void home() {
+    void home() { dash.show(); }
+
+    /** الرئيسية القديمة القابلة للترتيب. */
+    void classicHome() {
         screen("شبكتي", "");
         arrange.reset();
         card("🔎 ابحث عن أي أداة أو أمر\nمثلاً: تنبيه، حجب، بطء", color(3), () -> open(this::search));
@@ -899,7 +903,7 @@ public class MainActivity extends Activity {
         return new String[]{"🌐 الإنترنت\nحالة الاتصال", "🚀 السرعة الآن\nعلى منفذ المزود", "👥 المتصلون\nعدد الأجهزة", "🌡 الحرارة\nحرارة الراوتر", "📱 الأجهزة\nكل المتصلين بالشبكة", "📊 مراقبة حية\nالسرعة والاستهلاك مباشرة", "👷 فحص الشبكة\nاكتشاف المشاكل والأعطال", "🩺 تشخيص الإنترنت\nليش الإنترنت ما يشتغل", "📶 الواي فاي السهل\nالاسم وكلمة السر", "⌨️ الطرفية\nكتابة الأوامر مباشرة", "📚 مكتبة الأوامر\nأوامر جاهزة بشرحها", "🔎 بحث\nالبحث عن أي إعداد", "⭐ المفضلة\nأدواتك الأكثر استعمالاً", "💾 أوامري\nالمحفوظة وآخر الأوامر", "📈 الاستهلاك\nاستهلاك الأجهزة", "🛡 الوصول من الخارج\nWireGuard", "🗄 NAS\nإدارة جهاز التخزين", "🎓 دليل\nشرح وتعليم", "🧰 أدوات إضافية\nجدولة واستهلاك واسترجاع"};
     }
 
-    private Runnable[] homeTargets() {
+    Runnable[] homeTargets() {
         return new Runnable[]{assistant::diagnose, extras::traffic, extras::devices, () -> explorer.menu("system/health"), extras::devices, extras::traffic, extras::audit, assistant::diagnose, wifi::screen, this::terminal, explorer::library, this::search, extras::favorites, assistant::mine, insights::usage, vpn::screen, nas::screen, extras::lessons, plus::screen};
     }
 

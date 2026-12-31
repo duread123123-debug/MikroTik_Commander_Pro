@@ -75,7 +75,7 @@ final class Vault {
         if (e instanceof android.security.keystore.KeyPermanentlyInvalidatedException) {
             try { KeyStore ks = KeyStore.getInstance("AndroidKeyStore"); ks.load(null); ks.deleteEntry(KEY); } catch (Exception ignored) { }
             android.content.SharedPreferences.Editor ed = a.prefs.edit();
-            for (String k : a.prefs.getAll().keySet()) if (k.startsWith("v:")) ed.remove(k);
+            for (String k : a.prefs.getAll().keySet()) if (k.startsWith("v:") && !k.equals("v:bg")) ed.remove(k);
             ed.apply();
         }
         a.message("تعذر استعمال البصمة", "تأكد من تسجيل بصمة بالموبايل ثم احفظ كلمة المرور من جديد.\n" + e.getMessage());
