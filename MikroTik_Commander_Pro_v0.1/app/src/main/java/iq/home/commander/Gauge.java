@@ -27,6 +27,11 @@ final class Gauge extends View {
         this.muted = muted;
     }
 
+    private float thick() {
+        int v = getContext() instanceof MainActivity ? ((MainActivity) getContext()).pref("gw") : 0;
+        return v <= 0 ? 1f : v / 100f;
+    }
+
     void set(int percent) {
         value = Math.max(0, Math.min(100, percent));
         setContentDescription(name + " " + value + "%");
@@ -44,7 +49,7 @@ final class Gauge extends View {
     protected void onDraw(Canvas c) {
         if (style == 1) { bar(c); return; }
         if (style == 2) { needle(c); return; }
-        float w = getWidth(), cx = w / 2, radius = w * 0.31f, cy = radius + w * 0.09f, stroke = w * 0.055f;
+        float w = getWidth(), cx = w / 2, radius = w * 0.31f, cy = radius + w * 0.09f, stroke = w * 0.055f * thick();
         RectF oval = new RectF(cx - radius, cy - radius, cx + radius, cy + radius);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
@@ -91,7 +96,7 @@ final class Gauge extends View {
     private void line(Canvas c, float x1, float x2, float y, float width, int color) {
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(width);
+        p.setStrokeWidth(width * thick());
         p.setColor(color);
         c.drawLine(x1, y, x2, y, p);
     }
@@ -110,7 +115,7 @@ final class Gauge extends View {
         RectF oval = new RectF(cx - radius, cy - radius, cx + radius, cy + radius);
         p.setStyle(Paint.Style.STROKE);
         p.setStrokeCap(Paint.Cap.BUTT);
-        p.setStrokeWidth(w * 0.07f);
+        p.setStrokeWidth(w * 0.07f * thick());
         int[] zones = {0xff22c55e, 0xfff59e0b, 0xffef4444};
         float[] start = {180, 288, 333}, sweep = {108, 45, 27};
         for (int i = 0; i < 3; i++) {
@@ -119,7 +124,7 @@ final class Gauge extends View {
         }
         double angle = Math.toRadians(180 + Math.max(value, 0) * 1.8);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setStrokeWidth(w * 0.025f);
+        p.setStrokeWidth(w * 0.025f * thick());
         p.setColor(accent);
         c.drawLine(cx, cy, cx + radius * 0.8f * (float) Math.cos(angle), cy + radius * 0.8f * (float) Math.sin(angle), p);
         p.setStyle(Paint.Style.FILL);

@@ -26,7 +26,7 @@ final class Insights {
         private final List<long[]> points = new ArrayList<>();
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         boolean percent;
-        Graph(Context c) { super(c); p.setStrokeWidth(5); p.setTextSize(32); }
+        Graph(Context c) { super(c); int v = c instanceof MainActivity ? ((MainActivity) c).pref("gw") : 0; p.setStrokeWidth(v <= 0 ? 5 : v / 20f); p.setTextSize(32); }
         void add(long rx, long tx) {
             points.add(new long[]{rx, tx});
             if (points.size() > 60) points.remove(0);

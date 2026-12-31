@@ -1149,6 +1149,7 @@ public class MainActivity extends Activity {
         while (m.find()) if (!names.contains(m.group(1))) {
             names.add(m.group(1));
             fields.add(field(m.group(1), ""));
+            card("✍️ شنو أكتب بخانة «" + m.group(1) + "»: " + Writer.hole(m.group(1)), color(4), null);
         }
         text("الكود", 16, color(4));
         card(c.script, color(3), null).setTextDirection(View.TEXT_DIRECTION_LTR);
