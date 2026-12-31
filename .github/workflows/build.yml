@@ -10,6 +10,10 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+      - name: Unpack sources
+        run: |
+          rm -rf MikroTik_Commander_Pro_v0.1
+          unzip -q Commander-2.12.0-clean.zip -x '.github/*'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
