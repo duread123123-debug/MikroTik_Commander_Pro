@@ -47,6 +47,25 @@ final class Summary {
             return "📋 الملخص: أكو " + errors + " سطر خطأ، و " + logins + " محاولة دخول فاشلة. اقرأ الأسطر جوه.\n";
         if (rows > 0)
             return "📋 الملخص: " + rows + " عنصر بالقائمة" + (off > 0 ? "، منها " + off + " مطفي." : "، وماكو شي مطفي.") + "\n";
-        return "";
+        // ping وصحة الراوتر إلهم خلاصة خاصة
+        if (out.contains("packet-loss") || out.contains("cpu-load")) return "";
+        StringBuilder b = new StringBuilder();
+        Matcher kv = Pattern.compile("(?m)^\\s*([a-z][a-z0-9.\\-]*): (.+)$").matcher(out);
+        for (int n = 0; kv.find() && n < 10; n++) b.append("• ").append(word(kv.group(1))).append(": ").append(word(kv.group(2).trim())).append('\n');
+        if (b.length() > 0) return "📋 الملخص:\n" + b;
+        if (out.trim().isEmpty()) return "";
+        if (lines.length == 1) return "📋 الملخص: الراوتر رجّع قيمة وحدة: " + out.trim() + "\n";
+        return "📋 الملخص: الأمر اشتغل ورجّع " + lines.length + " أسطر. ما عندي ملخص أدق لهذا النوع.\n";
+    }
+
+    private static String word(String k) {
+        String[] w = {"enabled=التشغيل", "disabled=مطفي", "yes=نعم", "no=لا", "name=الاسم", "status=الحالة", "address=العنوان", "gateway=البوابة",
+            "servers=خوادم DNS", "dynamic-servers=خوادم DNS من المزود", "allow-remote-requests=الراوتر يجاوب أجهزتك بالـ DNS", "time=الوقت", "date=التاريخ",
+            "time-zone-name=المنطقة الزمنية", "uptime=شغال من", "version=الإصدار", "latest-version=أحدث إصدار", "installed-version=إصدارك",
+            "temperature=الحرارة", "voltage=الفولتية", "rate=سرعة الربط", "public-address=عنوانك العام", "dns-name=اسمك من برّه",
+            "rx-bits-per-second=سرعة الاستلام", "tx-bits-per-second=سرعة الإرسال", "model=الموديل", "current-firmware=برنامج الإقلاع الحالي",
+            "upgrade-firmware=برنامج الإقلاع المتوفر", "cache-used=ذاكرة DNS المستعملة", "running=شغال"};
+        for (String e : w) if (e.startsWith(k + "=")) return e.substring(k.length() + 1);
+        return k;
     }
 }

@@ -90,7 +90,7 @@ final class Plus {
         try {
             a.change(what, "POST", "execute", new JSONObject().put("script", script).put("as-string", "true").toString(), r -> {
                 String out = r.startsWith("{") ? new JSONObject(r).optString("ret") : r;
-                a.message("النتيجة", out.trim().isEmpty() ? "تم ✅" : out);
+                a.message("النتيجة", Results.explain(out));
                 a.refresh();
             });
         } catch (Exception e) { a.message("خطأ", String.valueOf(e.getMessage())); }
